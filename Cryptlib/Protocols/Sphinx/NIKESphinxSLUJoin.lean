@@ -555,6 +555,190 @@ theorem layerHdr_spliceAt_route (R : Protocols.RSOR.Route geom.nrHops Name (RSOR
   rw [hsz] at h
   exact h
 
+omit cipher macS kdfS streamS hvalid hmactag h16 in
+/-- **A header spliced at hop `j`, shifted onto a reference header.** The hops up to `j` have
+the functions `kf`, `tf`, `gf`, hop `j`'s keystream the head `Uh` and the tail `Ut`; the hops
+after have any functions. Up to hop `j` the header is the header from `kf`, `tf`, `gf` alone,
+over a path that may differ after `j`, with hop `j`'s keystream the head `Uh` shifted by the
+difference of what the two mask, and a zero tail. -/
+theorem layerHdr_shift_splice (kf kg : ℕ → ByteArray) (tf tg : ℕ → ByteArray → ByteArray)
+    (gf gg : ℕ → ByteArray) (fil fil' : ByteArray) (path path' : Array PathHop) (j : ℕ)
+    (Uh Ut : ByteArray) (hUh : Uh.size = ((geom.routingInfoLength + geom.perHopRoutingInfoLength) -
+        (j + 1) * geom.perHopRoutingInfoLength)) (hUt : Ut.size = ((j + 1) *
+        geom.perHopRoutingInfoLength)) (hjp : ((j + 1) * geom.perHopRoutingInfoLength) ≤
+        (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (hj : j + 1 < path.size) (hj' : j + 1 < path'.size)
+    (hpath : ∀ i < j, path[i]!.commands = path'[i]!.commands ∧ path[i + 1]!.id = path'[i + 1]!.id)
+    (hT : pathBuilds geom path (path.size - j)) (hT' : pathBuilds geom path' (path'.size - j))
+    (hnnh : geom.nextNodeHopLength = nextNodeHopLength)
+    (hle : geom.nextNodeHopLength ≤ geom.perHopRoutingInfoLength)
+    (hrouting : geom.routingInfoLength = geom.perHopRoutingInfoLength * geom.nrHops)
+    (hn : path.size ≤ geom.nrHops) (hn' : path'.size ≤ geom.nrHops)
+    (hfill : fil.size = (geom.nrHops - path.size) * geom.perHopRoutingInfoLength)
+    (hfill' : fil'.size = (geom.nrHops - path'.size) * geom.perHopRoutingInfoLength)
+    (hkf : ∀ k, (kf k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength)) (hkg : ∀ k,
+        (kg k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (htf : ∀ i m, (tf i m).size = macLength) (htg : ∀ i m, (tg i m).size = macLength)
+    (hcmd : path[j]!.commands = []) (hcmd' : path'[j]!.commands = [])
+    (hgf : ∀ i, (gf i).size = nike.publicKeySize)
+    (hgg : (spliceAt j gf gg (j + 1)).size = nike.publicKeySize) :
+    nikeHdrTrace geom (spliceAt j (Function.update kf j (Uh ++ Ut)) kg) (spliceAt j tf tg)
+        (spliceAt j gf gg) fil path path.size
+        = nikeHdrTrace geom (Function.update kf j (xorBytes Uh (xorBytes (hopContent nike geom
+            (spliceAt j (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+            geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++ Ut)) kg)
+            (spliceAt j tf tg) (spliceAt j gf gg) fil path j) (hopContent nike geom
+            (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+            geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++
+            KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength))) tf gf fil' path' j)) ++
+            KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength))) tf gf fil' path'
+            path'.size
+      ∧ ∀ i, i ≤ j → layerHdr geom (spliceAt j (Function.update kf j (Uh ++ Ut)) kg) (spliceAt j tf
+          tg) (spliceAt j gf gg) fil path i
+        = layerHdr geom (Function.update kf j (xorBytes Uh (xorBytes (hopContent nike geom
+            (spliceAt j (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+            geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++ Ut)) kg)
+            (spliceAt j tf tg) (spliceAt j gf gg) fil path j) (hopContent nike geom
+            (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+            geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++
+            KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength))) tf gf fil' path' j)) ++
+            KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength))) tf gf fil' path' i := by
+  have hz : ∀ n, (KEMSphinx.zeroBytes n).size = n := KEMSphinx.zeroBytes_size
+  have hsp : ∀ (V : ByteArray) (k : ℕ), V.size = (geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) →
+      (spliceAt j (Function.update kf j V) kg k).size = (geom.routingInfoLength +
+          geom.perHopRoutingInfoLength) := fun V k hV => by
+    by_cases hk : k ≤ j
+    · rw [spliceAt_le j _ _ k hk]
+      by_cases hkj : k = j
+      · rw [hkj, Function.update_self]
+        exact hV
+      · rw [Function.update_of_ne hkj]
+        exact hkf k
+    · rw [spliceAt_gt j _ _ k (by omega)]
+      exact hkg _
+  have hup : ∀ (V : ByteArray) (k : ℕ), V.size = (geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) →
+      (Function.update kf j V k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength) :=
+          fun V k hV => by
+    by_cases hkj : k = j
+    · rw [hkj, Function.update_self]
+      exact hV
+    · rw [Function.update_of_ne hkj]
+      exact hkf k
+  have hsz : ∀ a b : ByteArray, a.size = ((geom.routingInfoLength + geom.perHopRoutingInfoLength) -
+      (j + 1) * geom.perHopRoutingInfoLength) → b.size = ((j + 1) * geom.perHopRoutingInfoLength) →
+      (a ++ b).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength) :=
+    fun a b ha hb => by
+      rw [ByteArray.size_append, ha, hb]
+      omega
+  have htl : ∀ a b : ByteArray, a.size = ((geom.routingInfoLength + geom.perHopRoutingInfoLength) -
+      (j + 1) * geom.perHopRoutingInfoLength) → b.size = ((j + 1) * geom.perHopRoutingInfoLength) →
+      (a ++ b).extract ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+      geom.perHopRoutingInfoLength) (geom.routingInfoLength + geom.perHopRoutingInfoLength) = b :=
+    fun a b ha hb => by
+      have := Util.Bytes.extract_append_right a b
+      rw [ha, hb, show ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+          geom.perHopRoutingInfoLength) + ((j + 1) * geom.perHopRoutingInfoLength) =
+          (geom.routingInfoLength + geom.perHopRoutingInfoLength) from by omega] at this
+      exact this
+  have hx : (xorBytes Uh (xorBytes (hopContent nike geom (spliceAt j (Function.update kf j
+      (KEMSphinx.zeroBytes ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+      geom.perHopRoutingInfoLength) ++ Ut)) kg) (spliceAt j tf tg) (spliceAt j gf gg) fil path j)
+      (hopContent nike geom (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++
+      KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength))) tf gf fil' path' j))).size =
+      ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+      geom.perHopRoutingInfoLength) := by
+    rw [Cryptlib.Protocols.Sphinx.Common.size_xorBytes, hUh]
+  have hcA : hopContent nike geom (spliceAt j (Function.update kf j (Uh ++ Ut)) kg) (spliceAt j tf
+      tg) (spliceAt j gf gg) fil path j
+      = hopContent nike geom (spliceAt j (Function.update kf j (KEMSphinx.zeroBytes
+          ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+          geom.perHopRoutingInfoLength) ++ Ut)) kg) (spliceAt j tf tg) (spliceAt j gf gg) fil path
+          j :=
+    hopContent_congr_tail nike geom _ _ _ _ fil path j hj
+      (fun k => hsp _ k (hsz _ _ hUh hUt)) (fun k => hsp _ k (hsz _ _ (hz _) hUt))
+      (fun i hi => by
+        by_cases hk : i ≤ j
+        · rw [spliceAt_le j _ _ i hk, spliceAt_le j _ _ i hk, Function.update_of_ne hi,
+            Function.update_of_ne hi]
+        · rw [spliceAt_gt j _ _ i (by omega), spliceAt_gt j _ _ i (by omega)])
+      (by
+        rw [spliceAt_le j _ _ j le_rfl, spliceAt_le j _ _ j le_rfl, Function.update_self,
+          Function.update_self, htl _ _ hUh hUt, htl _ _ (hz _) hUt])
+  have hcR : hopContent nike geom (Function.update kf j (xorBytes Uh (xorBytes (hopContent nike
+      geom (spliceAt j (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++ Ut)) kg) (spliceAt
+      j tf tg) (spliceAt j gf gg) fil path j) (hopContent nike geom (Function.update kf j
+      (KEMSphinx.zeroBytes ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+      geom.perHopRoutingInfoLength) ++ KEMSphinx.zeroBytes ((j + 1) *
+      geom.perHopRoutingInfoLength))) tf gf fil' path' j)) ++ KEMSphinx.zeroBytes ((j + 1) *
+      geom.perHopRoutingInfoLength))) tf gf fil' path' j
+      = hopContent nike geom (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+          geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++
+          KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength))) tf gf fil' path' j :=
+    hopContent_congr_tail nike geom _ _ _ _ fil' path' j hj'
+      (fun k => hup _ k (hsz _ _ hx (hz _))) (fun k => hup _ k (hsz _ _ (hz _) (hz _)))
+      (fun i hi => by rw [Function.update_of_ne hi, Function.update_of_ne hi])
+      (by rw [Function.update_self, Function.update_self, htl _ _ hx (hz _),
+        htl _ _ (hz _) (hz _)])
+  refine layerHdr_shift nike geom (spliceAt j (Function.update kf j (Uh ++ Ut)) kg)
+      (Function.update kf j (xorBytes Uh (xorBytes (hopContent nike geom (spliceAt j
+      (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++ Ut)) kg) (spliceAt
+      j tf tg) (spliceAt j gf gg) fil path j) (hopContent nike geom (Function.update kf j
+      (KEMSphinx.zeroBytes ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+      geom.perHopRoutingInfoLength) ++ KEMSphinx.zeroBytes ((j + 1) *
+      geom.perHopRoutingInfoLength))) tf gf fil' path' j)) ++ KEMSphinx.zeroBytes ((j + 1) *
+      geom.perHopRoutingInfoLength))) (spliceAt j tf tg) tf (spliceAt j gf gg) gf fil fil'
+    path path' j hj hj'
+    (fun i hi => ⟨by rw [spliceAt_le j _ _ i (by omega), Function.update_of_ne (by omega),
+        Function.update_of_ne (by omega)], spliceAt_le j _ _ i (by omega),
+      spliceAt_le j _ _ i (by omega), hpath i hi⟩)
+    (spliceAt_le j _ _ j le_rfl) (spliceAt_le j _ _ j le_rfl) ?_
+    ((nikeHdrTrace_isSome geom _ _ _ _ _ _ _ _ path _).trans hT)
+    ((nikeHdrTrace_isSome geom _ _ _ _ _ _ _ _ path' _).trans hT') hnnh hle hrouting hn hn' hfill
+    hfill' (fun k => hsp _ k (hsz _ _ hUh hUt)) (fun k => hup _ k (hsz _ _ hx (hz _)))
+    (fun i m => by
+      by_cases hk : i ≤ j
+      · rw [spliceAt_le j _ _ i hk]
+        exact htf i m
+      · rw [spliceAt_gt j _ _ i (by omega)]
+        exact htg _ m) htf hcmd hcmd'
+    (by rw [spliceAt_le j _ _ j le_rfl]; exact hgf j) hgg (hgf _)
+  have e1 : (xorBytes Uh (xorBytes (hopContent nike geom (spliceAt j (Function.update kf j
+      (KEMSphinx.zeroBytes ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+      geom.perHopRoutingInfoLength) ++ Ut)) kg) (spliceAt j tf tg) (spliceAt j gf gg) fil path j)
+      (hopContent nike geom (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++
+      KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength))) tf gf fil' path' j)) ++
+      KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength)).extract 0
+      ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+      geom.perHopRoutingInfoLength) = xorBytes Uh (xorBytes (hopContent nike geom (spliceAt j
+      (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++ Ut)) kg) (spliceAt
+      j tf tg) (spliceAt j gf gg) fil path j) (hopContent nike geom (Function.update kf j
+      (KEMSphinx.zeroBytes ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+      geom.perHopRoutingInfoLength) ++ KEMSphinx.zeroBytes ((j + 1) *
+      geom.perHopRoutingInfoLength))) tf gf fil' path' j)) := by
+    have := Util.Bytes.extract_append_left (xorBytes Uh (xorBytes (hopContent nike geom (spliceAt j
+        (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+        geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++ Ut)) kg)
+        (spliceAt j tf tg) (spliceAt j gf gg) fil path j) (hopContent nike geom (Function.update kf
+        j (KEMSphinx.zeroBytes ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+        geom.perHopRoutingInfoLength) ++ KEMSphinx.zeroBytes ((j + 1) *
+        geom.perHopRoutingInfoLength))) tf gf fil' path' j))) (KEMSphinx.zeroBytes ((j + 1) *
+        geom.perHopRoutingInfoLength))
+    rw [hx] at this
+    exact this
+  have e2 : (Uh ++ Ut).extract 0 ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1)
+      * geom.perHopRoutingInfoLength) = Uh := by
+    have := Util.Bytes.extract_append_left Uh Ut
+    rw [hUh] at this
+    exact this
+  rw [Function.update_self, spliceAt_le j _ _ j le_rfl, Function.update_self, e1, e2, hcA, hcR]
+
 variable (W : Protocols.RSOR.BackSwap (sphinx nike cipher macS kdfS streamS geom hvalid hmactag
   h16))
 

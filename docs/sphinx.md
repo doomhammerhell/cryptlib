@@ -1070,7 +1070,12 @@ and two headers are the same up to the relay when the head of its keystream in o
 in the other shifted by the difference of what the two mask (`layerHdr_shift`). Both worlds
 are to be shifted onto one reference header over the backward path with a fixed reply ID; for
 that, whether the header of a reply's path builds does not depend on the reply's ID
-(`nikeHdrTrace_isSome_path`, `pathBuilds_surbReply`). The split of the draws and the comparison itself are
+(`nikeHdrTrace_isSome_path`, `pathBuilds_surbReply`). The step itself, on the hops' functions
+(`layerHdr_shift_splice`): a header whose functions are spliced at the relay, the relay's
+keystream a head and a tail, is up to the relay the header from the front functions alone over
+the reference path, with the relay's keystream the head shifted by the difference of what the
+two mask and a zero tail. So the reference reads the head only, and the tail is left for the
+filler of world 0's layers after the relay. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
