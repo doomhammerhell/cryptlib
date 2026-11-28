@@ -1040,13 +1040,11 @@ these rests the header-trace lemma (`nikeHdrTrace_drop`, with `drop_step` and
 with the long filler followed by the front of the padding as its filler, has at each step the
 long header's routing information followed by the front of the padding that far, and the long
 header's tag. So the bytes under each hop's tag and each layer's header are the long header's
-(`hdrMsg_drop`, `layerHdr_drop`), and the short header builds when the long one does
-(`nikeHdrTrace_drop_isSome`). In the other direction, two headers whose bytes under the
+(`hdrMsg_drop`, `layerHdr_drop`). In the other direction, two headers whose bytes under the
 relay's tag agree are the same up to the relay, whatever lies after it (`layerHdr_front`).
 These are not yet used on the draws. The comparison of the two worlds through one game
 has begun in `NIKESphinxSLUJoin.lean` with one fact: the forwarding relay answers its header
-once, so the block it hands on in world 0 is one uniform block (`fwdRelay_fresh`,
-`backFnRun0_fresh`). It also has the lemma that joins two headers at the relay: they are the
+once, so the block it hands on in world 0 is one uniform block (`fwdRelay_fresh`). It also has the lemma that joins two headers at the relay: they are the
 same up to the relay when what the relay's keystream head masks comes out the same
 (`layerHdr_join`); the lemma for the other side of the relay, that with the hops' functions
 spliced there the long header's later layers are a short header's layers

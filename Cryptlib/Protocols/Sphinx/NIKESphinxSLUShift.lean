@@ -431,31 +431,6 @@ theorem layerHdr_drop (ks : ℕ → ByteArray) (tag : ℕ → ByteArray → Byte
   rw [hdrMsg_drop geom ks tag ge fil path path' j hsz hn hnnh hle hrouting hfill hks htag hc hid r
       hr]
 
-/-- **A header over the rest of a path builds when the long header builds.** -/
-theorem nikeHdrTrace_drop_isSome (ks : ℕ → ByteArray) (tag : ℕ → ByteArray → ByteArray)
-    (ge : ℕ → ByteArray) (fil : ByteArray) (path path' : Array PathHop) (j : ℕ)
-    (hsz : path'.size + (j + 1) = path.size) (hn : path.size ≤ geom.nrHops)
-    (hnnh : geom.nextNodeHopLength = nextNodeHopLength)
-    (hle : geom.nextNodeHopLength ≤ geom.perHopRoutingInfoLength)
-    (hrouting : geom.routingInfoLength = geom.perHopRoutingInfoLength * geom.nrHops)
-    (hfill : fil.size = (geom.nrHops - path.size) * geom.perHopRoutingInfoLength)
-    (hks : ∀ k, (ks k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength)) (htag : ∀ i
-        m, (tag i m).size = macLength)
-    (hc : ∀ m, m < path'.size → path'[m]!.commands = path[j + m + 1]!.commands)
-    (hid : ∀ m, m + 1 < path'.size → path'[m + 1]!.id = path[j + m + 1 + 1]!.id)
-    (h : (nikeHdrTrace geom ks tag ge fil path path.size).isSome) :
-    (nikeHdrTrace geom (fun m => ks (j + m + 1)) (fun m => tag (j + m + 1))
-        (fun m => ge (j + m + 1)) (fil ++ frontPad geom ks j (path.size - 1)) path'
-            path'.size).isSome := by
-  rw [nikeHdrTrace_drop geom ks tag ge fil path path' j hsz hn hnnh hle hrouting hfill hks htag hc
-      hid path'.size le_rfl]
-  have h' := nikeHdrTrace_isSome_of_le geom ks tag ge fil path path'.size (j + 1) (by
-    rw [hsz]
-    exact h)
-  obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp h'
-  rw [hs]
-  rfl
-
 end Shift
 
 section Front

@@ -1077,23 +1077,6 @@ theorem backFresh_layerHdr {names : Role → Name} {Oth : Type}
   rw [hp]
   rfl
 
-/-- **World 0's relay on the backward path hands on one fresh block.** -/
-theorem backFnRun0_fresh {names : Role → Name} {A : (Protocols.RSOR.backwardWith W).Adversary} (x :
-    PropStrX nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W)
-    .relay names (RSOR.Randomness nike geom × (Vector UInt8 (geom.payloadTagLength +
-    geom.forwardPayloadLength))) A)
-    (ks : ℕ → ByteArray) (tag : ℕ → ByteArray → ByteArray) (ge : ℕ → ByteArray) :
-    (do
-      let u ← $ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
-      let w ← $ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
-      let v ← $ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
-      backFnRun0 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x (fun y => if y = u then
-          w else v) ks tag ge)
-      =ᵈ ($ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)) >>= fun g =>
-          backFnRun0 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x (fun _ => g) ks tag
-          ge) :=
-  fwdRelay_fresh nike cipher macS kdfS streamS geom hvalid hmactag h16 _ _ _ _ _ _ _
-
 /-- **World 1 on the backward path, from the hops' functions.** The adversary's onion carries
 the header of the reply's first layer; under the header of the layer at the honest relay the
 relay forwards the onion sent on; and the sender refuses the header that goes with it. -/
