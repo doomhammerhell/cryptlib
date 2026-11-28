@@ -30,60 +30,21 @@ reply layer, compared through one game. -/
 
 section ShiftHead
 
-/-- A string of `n` bytes, its first `L` masked by `Δ` of the string. -/
-def shiftHead {n : ℕ} (L : ℕ) (Δ : Vector UInt8 n → ByteArray) (U : Vector UInt8 n) :
-    Vector UInt8 n :=
-  Util.Bytes.toVecN n (xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U)
-    ++ (Util.Bytes.ofVector U).extract L n)
+/-- A string masked by `c`. -/
+def maskVec {L : ℕ} (c : ByteArray) (h : Vector UInt8 L) : Vector UInt8 L :=
+  Util.Bytes.toVecN L (xorBytes (Util.Bytes.ofVector h) c)
 
-theorem ofVector_shiftHead {n : ℕ} (L : ℕ) (hL : L ≤ n) (Δ : Vector UInt8 n → ByteArray)
-    (U : Vector UInt8 n) :
-    Util.Bytes.ofVector (shiftHead L Δ U)
-      = xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U)
-        ++ (Util.Bytes.ofVector U).extract L n :=
+theorem ofVector_maskVec {L : ℕ} (c : ByteArray) (h : Vector UInt8 L) :
+    Util.Bytes.ofVector (maskVec c h) = xorBytes (Util.Bytes.ofVector h) c :=
   Util.Bytes.ofVector_toVecN _ (by
-    rw [ByteArray.size_append, Cryptlib.Protocols.Sphinx.Common.size_xorBytes,
-      ByteArray.size_extract, ByteArray.size_extract, Util.Bytes.size_ofVector]
-    omega)
+    rw [Cryptlib.Protocols.Sphinx.Common.size_xorBytes, Util.Bytes.size_ofVector])
 
-/-- **Masking the head by a function of the tail is a bijection**: it undoes itself. -/
-theorem shiftHead_bijective {n : ℕ} (L : ℕ) (hL : L ≤ n) (Δ : Vector UInt8 n → ByteArray)
-    (hΔ : ∀ U U' : Vector UInt8 n, (Util.Bytes.ofVector U').extract L n
-      = (Util.Bytes.ofVector U).extract L n → Δ U' = Δ U) :
-    Function.Bijective (shiftHead L Δ) := by
-  have hinv : Function.Involutive (shiftHead L Δ) := fun U => by
-    have hV := ofVector_shiftHead L hL Δ U
-    have hs : (xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U)).size = L := by
-      rw [Cryptlib.Protocols.Sphinx.Common.size_xorBytes, ByteArray.size_extract,
-        Util.Bytes.size_ofVector]
-      omega
-    have ht : ((Util.Bytes.ofVector U).extract L n).size = n - L := by
-      rw [ByteArray.size_extract, Util.Bytes.size_ofVector]
-      omega
-    have h2 : (Util.Bytes.ofVector (shiftHead L Δ U)).extract L n
-        = (Util.Bytes.ofVector U).extract L n := by
-      have := Util.Bytes.extract_append_right
-        (xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U))
-        ((Util.Bytes.ofVector U).extract L n)
-      rw [hs, ht, Nat.add_sub_cancel' hL] at this
-      rw [hV]
-      exact this
-    have h1 : (Util.Bytes.ofVector (shiftHead L Δ U)).extract 0 L
-        = xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U) := by
-      have := Util.Bytes.extract_append_left
-        (xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U))
-        ((Util.Bytes.ofVector U).extract L n)
-      rw [hs] at this
-      rw [hV]
-      exact this
-    have ha := Util.Bytes.append_extract (Util.Bytes.ofVector U) L
-      (by rw [Util.Bytes.size_ofVector]; exact hL)
-    rw [Util.Bytes.size_ofVector] at ha
-    show Util.Bytes.toVecN n (xorBytes ((Util.Bytes.ofVector (shiftHead L Δ U)).extract 0 L)
-      (Δ (shiftHead L Δ U)) ++ (Util.Bytes.ofVector (shiftHead L Δ U)).extract L n) = U
-    rw [h1, h2, hΔ U (shiftHead L Δ U) h2, Cryptlib.Protocols.Sphinx.Common.xorBytes_xorBytes, ha,
+/-- Masking by a fixed string is a bijection: it undoes itself. -/
+theorem maskVec_bijective {L : ℕ} (c : ByteArray) : Function.Bijective (maskVec (L := L) c) :=
+  Function.Involutive.bijective fun h => by
+    show Util.Bytes.toVecN L (xorBytes (Util.Bytes.ofVector (maskVec c h)) c) = h
+    rw [ofVector_maskVec, Cryptlib.Protocols.Sphinx.Common.xorBytes_xorBytes,
       Util.Bytes.toVecN_ofVector]
-  exact hinv.bijective
 
 end ShiftHead
 
@@ -126,6 +87,46 @@ theorem evalDistEq_filler {δ : Type} {R a b : ℕ} (hab : a + b ≤ R) (M : Byt
   have h := evalDistEq_pair_of_bijective (padFiller_bijective (rfl : a + b = a + b) M)
     (fun w => K (Util.Bytes.ofVector w))
   simpa only [ofVector_padFiller] using h
+
+/-- **A uniform string whose head is masked by a function of its tail** is a uniform head and
+a uniform tail. -/
+theorem evalDistEq_shiftHead {δ : Type} {n L : ℕ} (hL : L ≤ n) (Δ : ByteArray → ByteArray)
+    (K : ByteArray → ByteArray → ProbComp δ) :
+    ($ᵗ (Vector UInt8 n) >>= fun U =>
+        K (xorBytes ((Util.Bytes.ofVector U).extract 0 L)
+          (Δ ((Util.Bytes.ofVector U).extract L n))) ((Util.Bytes.ofVector U).extract L n))
+      =ᵈ (do
+        let t ← $ᵗ (Vector UInt8 (n - L))
+        let X ← $ᵗ (Vector UInt8 L)
+        K (Util.Bytes.ofVector X) (Util.Bytes.ofVector t)) := by
+  have hc : L + (n - L) = n := Nat.add_sub_cancel' hL
+  have e : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
+      Util.Bytes.ofVector (padFiller hc (KEMSphinx.zeroBytes (n - L)) h t)
+        = Util.Bytes.ofVector h ++ Util.Bytes.ofVector t := fun h t => by
+    rw [ofVector_padFiller, KEMSphinx.xorBytes_zeroBytes]
+  have e1 : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
+      (Util.Bytes.ofVector h ++ Util.Bytes.ofVector t).extract 0 L = Util.Bytes.ofVector h :=
+      fun h t => by
+    have := Util.Bytes.extract_append_left (Util.Bytes.ofVector h) (Util.Bytes.ofVector t)
+    rw [Util.Bytes.size_ofVector] at this
+    exact this
+  have e2 : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
+      (Util.Bytes.ofVector h ++ Util.Bytes.ofVector t).extract L n = Util.Bytes.ofVector t :=
+      fun h t => by
+    have := Util.Bytes.extract_append_right (Util.Bytes.ofVector h) (Util.Bytes.ofVector t)
+    rw [Util.Bytes.size_ofVector, Util.Bytes.size_ofVector, hc] at this
+    exact this
+  refine EvalDistEq.trans (evalDistEq_pair_of_bijective
+    (padFiller_bijective hc (KEMSphinx.zeroBytes (n - L)))
+    (fun U => K (xorBytes ((Util.Bytes.ofVector U).extract 0 L)
+      (Δ ((Util.Bytes.ofVector U).extract L n))) ((Util.Bytes.ofVector U).extract L n))).symm ?_
+  simp only [e, e1, e2]
+  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.bind_right _ fun t => ?_
+  have h := KEMSphinx.evalDistEq_of_bijective
+    (maskVec_bijective (L := L) (Δ (Util.Bytes.ofVector t)))
+    (fun X => K (Util.Bytes.ofVector X) (Util.Bytes.ofVector t))
+  simpa only [ofVector_maskVec] using h
 
 end Draws
 

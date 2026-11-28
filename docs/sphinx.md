@@ -1063,8 +1063,9 @@ and the fresh start's hop keys are the keys of that route (`backTail_keys`), the
 onion sent on in world 1 is built over. So with a fresh start after the relay, world 0's
 layers there are the layers of a sender's packet over that route from the fresh secret
 (`shortHdr`, `backFresh_layerHdr`), its filler the long filler followed by the front of the
-padding. For the layers up to the relay there is the keystream shift: masking the head of a
-string by a function of its tail is a bijection (`shiftHead`, `shiftHead_bijective`), what the
+padding. For the layers up to the relay there is the keystream shift: a uniform string whose
+head is masked by a function of its tail is a uniform head and a uniform tail (`maskVec`,
+`maskVec_bijective`, `evalDistEq_shiftHead`), what the
 relay's keystream masks reads that keystream through its tail only (`hopContent_congr_tail`),
 and two headers are the same up to the relay when the head of its keystream in one is the head
 in the other shifted by the difference of what the two mask (`layerHdr_shift`). Both worlds
