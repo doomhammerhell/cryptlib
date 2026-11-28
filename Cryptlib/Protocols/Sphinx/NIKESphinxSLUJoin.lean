@@ -914,6 +914,36 @@ theorem backHdr_shift (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geo
   rw [hTr, hL 0 (Nat.zero_le j)]
   rfl
 
+omit nike cipher macS kdfS streamS hvalid hmactag h16 in
+/-- **The front of the padding of a header spliced at hop `j`** is the tail of hop `j`'s
+keystream under a mask that reads the other hops' keystreams only. -/
+theorem frontPad_spliceAt (kf kg : ℕ → ByteArray) (j t : ℕ) (V : ByteArray)
+    (hkf : ∀ k, (kf k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength)) (hkg : ∀ k,
+        (kg k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength)) (hV : V.size =
+        (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (hb : (j + t + 1) * geom.perHopRoutingInfoLength ≤ (geom.routingInfoLength +
+        geom.perHopRoutingInfoLength)) :
+    frontPad geom (spliceAt j (Function.update kf j V) kg) j (j + t)
+      = xorBytes (V.extract ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+          geom.perHopRoutingInfoLength) (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+        (frontMask geom (spliceAt j kf kg) j t) := by
+  have hks : ∀ k, (spliceAt j (Function.update kf j V) kg k).size = (geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) := fun k => by
+    by_cases hk : k ≤ j
+    · rw [spliceAt_le j _ _ k hk]
+      by_cases hkj : k = j
+      · rw [hkj, Function.update_self]
+        exact hV
+      · rw [Function.update_of_ne hkj]
+        exact hkf k
+    · rw [spliceAt_gt j _ _ k (by omega)]
+      exact hkg _
+  rw [frontPad_mask geom _ hks j t hb, spliceAt_le j _ _ j le_rfl, Function.update_self,
+    frontMask_congr geom _ (spliceAt j kf kg) j t (fun m hm => by
+      by_cases hk : m ≤ j
+      · rw [spliceAt_le j _ _ m hk, spliceAt_le j _ _ m hk, Function.update_of_ne hm]
+      · rw [spliceAt_gt j _ _ m (by omega), spliceAt_gt j _ _ m (by omega)])]
+
 omit cipher macS kdfS streamS hvalid hmactag h16 in
 /-- The filler of a path has the length of its unused hops. -/
 theorem filler_size (hrouting : geom.routingInfoLength = geom.perHopRoutingInfoLength * geom.nrHops)
@@ -1005,6 +1035,33 @@ def shortHdr (c' : nike.PrivateKey) (R : Protocols.RSOR.Route geom.nrHops Name (
       (RSOR.path nike R last).size).toArray)
     (groupElem nike c' (RSOR.hopKeys nike kdfS c' (RSOR.path nike R last)
       (RSOR.path nike R last).size).toArray) fil (RSOR.path nike R last) i
+
+omit cipher h16 in
+include hvalid hmactag in
+/-- **The first layer's header of a sender's packet has a header's length**, when the path's
+header builds. -/
+theorem shortHdr_zero_size (c' : nike.PrivateKey)
+    (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key nike)) (last : List RoutingCommand)
+    (fil : ByteArray) (hpos : 0 < R.hops.length)
+    (hfill : fil.size = (geom.nrHops - R.hops.length) * geom.perHopRoutingInfoLength)
+    (hT : pathBuilds geom (RSOR.path nike R last) 1) :
+    (shortHdr nike macS kdfS streamS geom c' R last fil 0).size = geom.headerLength := by
+  obtain ⟨hnnh, hper, hrouting, hhdr, -⟩ := id hvalid
+  have hsz := RSOR.path_size nike R last
+  unfold shortHdr
+  obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp ((nikeHdrTrace_isSome geom
+    (keysKs geom streamS (RSOR.hopKeys nike kdfS c' (RSOR.path nike R last)
+      (RSOR.path nike R last).size).toArray) _
+    (keysTag macS (RSOR.hopKeys nike kdfS c' (RSOR.path nike R last)
+      (RSOR.path nike R last).size).toArray) _
+    (groupElem nike c' (RSOR.hopKeys nike kdfS c' (RSOR.path nike R last)
+      (RSOR.path nike R last).size).toArray) _ fil _ (RSOR.path nike R last)
+    (RSOR.path nike R last).size).trans (pathBuilds_route nike geom R last hT _))
+  rw [← layerHdr_zero geom _ _ _ _ _ s (by rw [hsz]; exact hpos) hs]
+  exact (hdr_size geom nike.publicKeySize _ _ _ _ _ hnnh (by omega) hrouting
+    (by rw [hsz]; exact R.length_le) (by rw [hsz]; exact hpos) (by rw [hsz]; exact hfill)
+    (fun m y => (Util.Bytes.size_ofVector _).trans hmactag) (Util.Bytes.size_ofVector _) s
+    hs).trans hhdr.symm
 
 include hvalid hmactag in
 /-- **World 0's layers after the relay, with a fresh start there**, are the layers of a

@@ -1103,7 +1103,10 @@ honest relays' keys, the adversary's first phase, the secret of the path) and th
 (`backSet`, `propDrawOf_set`; world 1 so in `back1_pre`). World 1's run from a uniform
 keystream is, on a draw on the backward path whose reply header builds, the shared game on the
 reference header (`back1_run_refRun`, from `backRun1_fnMac`, `tail_splice` and
-`back1_refRun`). The split of the draws and the comparison itself are
+`back1_refRun`). For world 0's side of the last step: the front of the padding of a header
+spliced at the relay is the tail of the relay's keystream under a mask that reads the other
+hops only (`frontPad_spliceAt`), and the first layer's header of a sender's packet has a
+header's length when its path's header builds (`shortHdr_zero_size`). The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
