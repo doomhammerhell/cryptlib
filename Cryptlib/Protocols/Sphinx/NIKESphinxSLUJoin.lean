@@ -507,6 +507,46 @@ theorem pathBuilds_surbReply (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Ke
       (RSOR.path_size nike R _).symm) (hfr s s') n]
 
 omit cipher macS kdfS streamS hvalid hmactag h16 in
+/-- **The header of a route's path builds when its last hop's fragment does**: the hops before
+the last have no commands. -/
+theorem pathBuilds_route (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key nike))
+    (last : List RoutingCommand) (h1 : pathBuilds geom (RSOR.path nike R last) 1) (n : ℕ) :
+    pathBuilds geom (RSOR.path nike R last) n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    unfold pathBuilds at ih ⊢
+    rw [nikeHdrTrace]
+    cases h : nikeHdrTrace geom (fun _ => ByteArray.empty) (fun _ _ => ByteArray.empty)
+        (fun _ => ByteArray.empty) ByteArray.empty (RSOR.path nike R last) n with
+    | none =>
+      rw [h] at ih
+      cases ih
+    | some s =>
+      dsimp only
+      have hf : (nikeFragment geom (RSOR.path nike R last) s.2
+          ((RSOR.path nike R last).size - 1 - n)).isOk = true := by
+        by_cases hl : (RSOR.path nike R last).size - 1 - n = (RSOR.path nike R last).size - 1
+        · obtain ⟨F, hF⟩ := pathBuilds_fragment geom (RSOR.path nike R last) h1
+          rw [hl, nikeFragment_isOk geom _ s.2 ByteArray.empty, hF]
+          rfl
+        · have hsz := RSOR.path_size nike R last
+          have hi : (RSOR.path nike R last).size - 1 - n < R.hops.length := by omega
+          unfold nikeFragment
+          rw [RSOR.path_getElem! nike R last _ hi]
+          dsimp only
+          rw [ite_eq_right (show ¬ ((RSOR.path nike R last).size - 1 - n + 1 = R.hops.length) by
+            omega)]
+          simp [commandsToBytes, bind, Except.bind, pure, Except.pure, Except.isOk,
+            Except.toBool]
+      cases hf1 : nikeFragment geom (RSOR.path nike R last) s.2
+          ((RSOR.path nike R last).size - 1 - n) with
+      | error e =>
+        rw [hf1] at hf
+        cases hf
+      | ok F => rfl
+
+omit cipher macS kdfS streamS hvalid hmactag h16 in
 /-- A path changed at hop `k`, from hop `k + 1` on, is the path from there on. -/
 theorem path_modify_extract (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key nike))
     (last : List RoutingCommand) (k i : ℕ) (f : PathHop → PathHop)
