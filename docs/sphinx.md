@@ -1133,7 +1133,17 @@ path. They are compared through a hybrid after the shared draws (`backMid`): wor
 exit or when the reply's header does not build, the common draws on the backward path. At the
 exit the hybrid's world 0 plays world 1 from the shared draws (`backE1`). World 0 with a fresh
 start is the hybrid off the draws on which the reply's header does not build
-(`back0F_inner_mid`). World 1's side and the bound are not done. The split of the draws and the comparison itself are
+(`back0F_inner_mid`). World 1 after its challenger's draws is the shared game on the backward
+path when the reply's header and the onion sent on build (`back1Rest`, `back1Tail`,
+`back1Rest_eq_tail`, `back1Hyb`), which after the shared draws is the hybrid (`swapDraw_bind`,
+`back1Hyb_mid`); so world 1 is the hybrid off the draws on which the header builds and the
+onion does not (`backBadS`, `back1_mid_le`). Together, **the backward path**
+(`back0F_sub_back1_le`): world 0 with a fresh start after the relay, playing world 1 at the
+exit, differs from world 1 played from a uniform keystream by at most the chance that the
+relay is on the backward path and the reply's header does not build, and the chance that it
+builds there and the onion sent on does not. Neither chance is bounded. With
+`back0E_sub_back0F_le` this leaves, for the distance between the two worlds from a uniform
+keystream, the exit case: world 0 against the hybrid that plays world 1 at the exit. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
