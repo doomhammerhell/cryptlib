@@ -1077,7 +1077,9 @@ the reference path, with the relay's keystream the head shifted by the differenc
 two mask and a zero tail. So the reference reads the head only, and the tail is left for the
 filler of world 0's layers after the relay. A route's header builds when its last hop's
 fragment does (`pathBuilds_route`), so a header that builds from the relay's layer on builds
-whole. The split of the draws and the comparison itself are
+whole. With these the reply's header in either world, its hops' functions spliced at the
+relay, has the first layer's header and the relay's layer's header of the reference header
+(`backHdr_shift`). The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the

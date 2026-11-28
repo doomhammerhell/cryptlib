@@ -779,6 +779,100 @@ theorem layerHdr_shift_splice (kf kg : ℕ → ByteArray) (tf tg : ℕ → ByteA
     exact this
   rw [Function.update_self, spliceAt_le j _ _ j le_rfl, Function.update_self, e1, e2, hcA, hcR]
 
+omit cipher macS kdfS streamS hmactag h16 in
+include hvalid in
+/-- **The reply's header up to the honest relay, shifted onto the reference header.** With the
+hops' functions spliced at hop `j` of the backward path, the header of the reply's first layer
+and the header of its layer at hop `j` are those of the reference header: the front functions
+alone, a fixed reply ID and filler, and hop `j`'s keystream the shifted head with a zero
+tail. -/
+theorem backHdr_shift (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom) (j : ℕ)
+    (hj : j + 1 < q.back.hops.length) (kf kg : ℕ → ByteArray)
+    (tf tg : ℕ → ByteArray → ByteArray) (gf gg : ℕ → ByteArray) (Uh Ut : ByteArray)
+    (hUh : Uh.size = ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+        geom.perHopRoutingInfoLength)) (hUt : Ut.size = ((j + 1) * geom.perHopRoutingInfoLength))
+    (hkf : ∀ k, (kf k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength)) (hkg : ∀ k,
+        (kg k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (htf : ∀ i m, (tf i m).size = macLength) (htg : ∀ i m, (tg i m).size = macLength)
+    (hgf : ∀ i, (gf i).size = nike.publicKeySize) (hgg : (gg 0).size = nike.publicKeySize)
+    (hT : pathBuilds geom (RSOR.path nike q.back [.surbReply r.2.2.2]) 1) :
+    backHdrBytes nike geom q r (spliceAt j (Function.update kf j (Uh ++ Ut)) kg) (spliceAt j tf tg)
+        (spliceAt j gf gg)
+        = backHdrBytes nike geom q default (Function.update kf j (xorBytes Uh (xorBytes (hopContent
+            nike geom (spliceAt j (Function.update kf j (KEMSphinx.zeroBytes
+            ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+            geom.perHopRoutingInfoLength) ++ Ut)) kg) (spliceAt j tf tg) (spliceAt j gf gg)
+            (RSOR.filler nike geom (RSOR.path nike q.back [.surbReply r.2.2.2]) r.2.1) (RSOR.path
+            nike q.back [.surbReply r.2.2.2]) j) (hopContent nike geom (Function.update kf j
+            (KEMSphinx.zeroBytes ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1)
+            * geom.perHopRoutingInfoLength) ++ KEMSphinx.zeroBytes ((j + 1) *
+            geom.perHopRoutingInfoLength))) tf gf (RSOR.filler nike geom (RSOR.path nike q.back
+            [.surbReply default]) default) (RSOR.path nike q.back [.surbReply default]) j)) ++
+            KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength))) tf gf
+      ∧ layerHdr geom (spliceAt j (Function.update kf j (Uh ++ Ut)) kg) (spliceAt j tf tg)
+          (spliceAt j gf gg) (RSOR.filler nike geom (RSOR.path nike q.back [.surbReply r.2.2.2])
+          r.2.1) (RSOR.path nike q.back [.surbReply r.2.2.2]) j
+        = layerHdr geom (Function.update kf j (xorBytes Uh (xorBytes (hopContent nike geom
+            (spliceAt j (Function.update kf j (KEMSphinx.zeroBytes ((geom.routingInfoLength +
+            geom.perHopRoutingInfoLength) - (j + 1) * geom.perHopRoutingInfoLength) ++ Ut)) kg)
+            (spliceAt j tf tg) (spliceAt j gf gg) (RSOR.filler nike geom (RSOR.path nike q.back
+            [.surbReply r.2.2.2]) r.2.1) (RSOR.path nike q.back [.surbReply r.2.2.2]) j)
+            (hopContent nike geom (Function.update kf j (KEMSphinx.zeroBytes
+            ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+            geom.perHopRoutingInfoLength) ++ KEMSphinx.zeroBytes ((j + 1) *
+            geom.perHopRoutingInfoLength))) tf gf (RSOR.filler nike geom (RSOR.path nike q.back
+            [.surbReply default]) default) (RSOR.path nike q.back [.surbReply default]) j)) ++
+            KEMSphinx.zeroBytes ((j + 1) * geom.perHopRoutingInfoLength))) tf gf (RSOR.filler nike
+            geom (RSOR.path nike q.back [.surbReply default]) default) (RSOR.path nike q.back
+            [.surbReply default]) j := by
+  obtain ⟨hnnh, hper, hrouting, -, -⟩ := id hvalid
+  have hsz : ∀ last, (RSOR.path nike q.back last).size = q.back.hops.length :=
+    RSOR.path_size nike q.back
+  have hfil : ∀ (last : List RoutingCommand) (d : RSOR.Draw nike geom),
+      (RSOR.filler nike geom (RSOR.path nike q.back last) d).size
+        = (geom.nrHops - (RSOR.path nike q.back last).size) * geom.perHopRoutingInfoLength :=
+      fun last d => by
+    have hmul : (geom.nrHops - (RSOR.path nike q.back last).size) * geom.perHopRoutingInfoLength
+        ≤ geom.routingInfoLength := by
+      rw [hrouting, Nat.mul_comm geom.perHopRoutingInfoLength]
+      exact Nat.mul_le_mul_right _ (Nat.sub_le _ _)
+    unfold RSOR.filler
+    rw [ByteArray.size_extract, Util.Bytes.size_ofVector]
+    omega
+  have hjp : ((j + 1) * geom.perHopRoutingInfoLength) ≤ (geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) := by
+    have h1 : ((j + 1) * geom.perHopRoutingInfoLength) ≤ geom.nrHops * geom.perHopRoutingInfoLength
+        :=
+      Nat.mul_le_mul_right _ (le_trans (le_of_lt hj) q.back.length_le)
+    rw [hrouting, Nat.mul_comm geom.perHopRoutingInfoLength]
+    omega
+  have hcm : ∀ (last : List RoutingCommand) (i : ℕ), i + 1 < q.back.hops.length →
+      (RSOR.path nike q.back last)[i]!.commands = [] := fun last i hi => by
+    rw [RSOR.path_getElem! nike q.back last i (by omega)]
+    exact ite_eq_right (by omega)
+  have hid : ∀ (last last' : List RoutingCommand) (i : ℕ), i < q.back.hops.length →
+      (RSOR.path nike q.back last)[i]!.id = (RSOR.path nike q.back last')[i]!.id :=
+      fun last last' i hi => by
+    rw [RSOR.path_getElem! nike q.back last i hi, RSOR.path_getElem! nike q.back last' i hi]
+  obtain ⟨hTr, hL⟩ := layerHdr_shift_splice nike geom kf kg tf tg gf gg (RSOR.filler nike geom
+      (RSOR.path nike q.back [.surbReply r.2.2.2]) r.2.1) (RSOR.filler nike geom (RSOR.path nike
+      q.back [.surbReply default]) default) (RSOR.path nike q.back [.surbReply r.2.2.2]) (RSOR.path
+      nike q.back [.surbReply default]) j Uh Ut hUh
+    hUt hjp (by rw [hsz]; exact hj) (by rw [hsz]; exact hj)
+    (fun i hi => ⟨(hcm _ i (by omega)).trans (hcm _ i (by omega)).symm,
+      hid _ _ (i + 1) (by omega)⟩)
+    (pathBuilds_route nike geom q.back _ hT _)
+    (pathBuilds_route nike geom q.back _
+      ((pathBuilds_surbReply nike geom q.back r.2.2.2 default 1).mp hT) _)
+    hnnh (by omega) hrouting (by rw [hsz]; exact q.back.length_le)
+    (by rw [hsz]; exact q.back.length_le) (hfil _ _) (hfil _ _) hkf hkg htf htg
+    (hcm _ j hj) (hcm _ j hj) hgf
+    (by rw [spliceAt_gt j _ _ (j + 1) (Nat.lt_succ_self j), Nat.sub_self]; exact hgg)
+  refine ⟨?_, hL j le_rfl⟩
+  unfold backHdrBytes
+  rw [hTr, hL 0 (Nat.zero_le j)]
+  rfl
+
 variable (W : Protocols.RSOR.BackSwap (sphinx nike cipher macS kdfS streamS geom hvalid hmactag
   h16))
 
