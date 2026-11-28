@@ -1055,7 +1055,12 @@ under a mask that does not read that keystream (`frontMask`, `frontPad_mask`,
 `frontMask_congr`). World 1 on the backward path is written on the hops' functions as world
 0 is (`backFnRun1`, `backRun1_fnMac`). Both are one game (`backJoinRun`, `backFnRun0_join`,
 `backFnRun1_join`) on what they differ in: the header the adversary's onion carries, the header
-the relay answers, the header and block it forwards, and the header the sender refuses. The split of the draws and the comparison itself are
+the relay answers, the header and block it forwards, and the header the sender refuses. For
+the hops after the relay, the path of a route from a hop on is the path from there on
+(`path_drop_getElem!`, `path_modify_extract`), so a header spliced at the relay has, after the
+relay, the layers of a header over the route from the next hop on (`layerHdr_spliceAt_route`),
+and the fresh start's hop keys are the keys of that route (`backTail_keys`), the route the
+onion sent on in world 1 is built over. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the

@@ -286,8 +286,116 @@ theorem frontPad_mask (ks : ℕ → ByteArray) (hks : ∀ k, (ks k).size = (geom
       frontMask, KEMSphinx.xorBytes_left_comm _ _ _ (hK.trans hT.symm)
         (hT.trans (frontMask_size geom ks hks j t (by omega)).symm)]
 
+omit cipher macS kdfS streamS hvalid hmactag h16 in
+/-- **The path of a route from its hop `k` on** is the path from that hop on. -/
+theorem path_drop_getElem! (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key nike))
+    (last : List RoutingCommand) (k m : ℕ) (h : k + m < R.hops.length) :
+    (RSOR.path nike (R.drop k) last)[m]! = (RSOR.path nike R last)[k + m]! := by
+  have hl : (R.drop k).hops.length = R.hops.length - k := List.length_drop
+  have hm : m < (R.drop k).hops.length := by omega
+  have hg : (R.drop k).hops[m] = R.hops[k + m] := List.getElem_drop
+  rw [RSOR.path_getElem! nike (R.drop k) last m hm, RSOR.path_getElem! nike R last (k + m) h, hg,
+    hl]
+  by_cases he : k + m + 1 = R.hops.length
+  · rw [ite_eq_left he, ite_eq_left (by omega)]
+  · rw [ite_eq_right he, ite_eq_right (by omega)]
+
+omit cipher macS kdfS streamS hvalid hmactag h16 in
+/-- A path changed at hop `k`, from hop `k + 1` on, is the path from there on. -/
+theorem path_modify_extract (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key nike))
+    (last : List RoutingCommand) (k i : ℕ) (f : PathHop → PathHop)
+    (hi : k + 1 + i < R.hops.length) :
+    (((RSOR.path nike R last).modify k f).extract (k + 1) R.hops.length)[i]!
+      = (RSOR.path nike R last)[k + 1 + i]! := by
+  have hps := RSOR.path_size nike R last
+  have h1 : i < (((RSOR.path nike R last).modify k f).extract (k + 1) R.hops.length).size := by
+    rw [Array.size_extract, Array.size_modify, hps]
+    omega
+  have h2 : k + 1 + i < (RSOR.path nike R last).size := by omega
+  rw [getElem!_pos _ i h1, getElem!_pos _ (k + 1 + i) h2, Array.getElem_extract,
+    Array.getElem_modify, ite_eq_right (by omega)]
+
+omit cipher macS kdfS streamS hvalid hmactag h16 in
+/-- **A header over a route whose hops' functions are spliced at hop `j`**: its layers after
+hop `j` are the layers of a header over the route from hop `j + 1` on. -/
+theorem layerHdr_spliceAt_route (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key nike))
+    (last : List RoutingCommand) (kf kg : ℕ → ByteArray) (tf tg : ℕ → ByteArray → ByteArray)
+    (gf gg : ℕ → ByteArray) (fil : ByteArray) (j : ℕ) (hj : j + 1 ≤ R.hops.length)
+    (hnnh : geom.nextNodeHopLength = nextNodeHopLength)
+    (hle : geom.nextNodeHopLength ≤ geom.perHopRoutingInfoLength)
+    (hrouting : geom.routingInfoLength = geom.perHopRoutingInfoLength * geom.nrHops)
+    (hfill : fil.size = (geom.nrHops - R.hops.length) * geom.perHopRoutingInfoLength)
+    (hkf : ∀ k, (kf k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength)) (hkg : ∀ k,
+        (kg k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (htf : ∀ i m, (tf i m).size = macLength) (htg : ∀ i m, (tg i m).size = macLength)
+    (r : ℕ) (hr : j + 1 + r < R.hops.length) :
+    layerHdr geom kg tg gg (fil ++ frontPad geom (spliceAt j kf kg) j (R.hops.length - 1))
+        (RSOR.path nike (R.drop (j + 1)) last) r
+      = layerHdr geom (spliceAt j kf kg) (spliceAt j tf tg) (spliceAt j gf gg) fil
+        (RSOR.path nike R last) (j + r + 1) := by
+  have hsz := RSOR.path_size nike R last
+  have hsz' : (RSOR.path nike (R.drop (j + 1)) last).size = R.hops.length - (j + 1) :=
+    (RSOR.path_size nike (R.drop (j + 1)) last).trans List.length_drop
+  have e : ∀ m, j + m + 1 = j + 1 + m := fun m => by omega
+  have h := layerHdr_spliceAt_drop geom kf kg tf tg gf gg fil (RSOR.path nike R last)
+    (RSOR.path nike (R.drop (j + 1)) last) j (by rw [hsz, hsz']; omega)
+    (by rw [hsz]; exact R.length_le) hnnh hle hrouting (by rw [hsz]; exact hfill) hkf hkg htf htg
+    (fun m hm => by
+      rw [e m, path_drop_getElem! nike geom R last (j + 1) m (by rw [hsz'] at hm; omega)])
+    (fun m hm => by
+      rw [e m, path_drop_getElem! nike geom R last (j + 1) (m + 1) (by rw [hsz'] at hm; omega)]
+      rfl)
+    r (by rw [hsz']; omega)
+  rw [hsz] at h
+  exact h
+
 variable (W : Protocols.RSOR.BackSwap (sphinx nike cipher macS kdfS streamS geom hvalid hmactag
   h16))
+
+/-- **The keys of the hops after the honest relay on the backward path, from a fresh secret**
+are the keys of the route from the challenge position on. -/
+theorem backTail_keys {names : Role → Name} {Oth : Type}
+    {A : (Protocols.RSOR.backwardWith W).Adversary}
+    (D : PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names Oth A) (k : ℕ) (hp : D.c.pos.val = k + 1)
+    (c' : nike.PrivateKey) (last : List RoutingCommand) :
+    (freshTail nike kdfS c' (drawHops nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 W names) D) (drawPos nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 W names) D)).2
+      = RSOR.hopKeys nike kdfS c' (RSOR.path nike (D.c.req.back.drop D.c.pos) last)
+        (RSOR.path nike (D.c.req.back.drop D.c.pos) last).size := by
+  have hJ := backPos_back nike cipher macS kdfS streamS geom hvalid hmactag h16 W D k hp
+  have hS := backHops_size_back nike cipher macS kdfS streamS geom hvalid hmactag h16 W D k hp
+  have hlt : k + 1 < D.c.req.back.hops.length := hp ▸ D.c.pos.isLt
+  have hl : (RSOR.path nike (D.c.req.back.drop D.c.pos) last).size
+      = D.c.req.back.hops.length - (k + 1) := by
+    refine (RSOR.path_size nike (D.c.req.back.drop D.c.pos) last).trans ?_
+    show (D.c.req.back.hops.drop D.c.pos.val).length = _
+    rw [List.length_drop, hp]
+  unfold freshTail
+  rw [hJ, hS, hl]
+  refine hopKeys_congr_pub nike kdfS c' _ _ _ fun i hi => ?_
+  have hH : (drawHops nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W names) D) = (RSOR.path nike D.c.req.back []).modify k fun h =>
+      { h with publicKey := Util.Bytes.ofVector (nike.encodePublicKey D.k.1.1) } := by
+    unfold drawHops
+    beta_reduce
+    rw [backPlace_back nike cipher macS kdfS streamS geom hvalid hmactag h16 W names (⟨D.keys, D.c⟩
+      : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W)
+      .relay names D.k.1) k hp]
+  have hi' : k + 1 + i < D.c.req.back.hops.length := Nat.add_lt_of_lt_sub' hi
+  rw [hH, hp]
+  have hx := path_modify_extract nike geom D.c.req.back [] k i (fun h =>
+      { h with publicKey := Util.Bytes.ofVector (nike.encodePublicKey D.k.1.1) }) hi'
+  exact (congrArg (·.publicKey) hx).trans
+    ((congrArg (·.publicKey) (RSOR.path_getElem! nike D.c.req.back [] (k + 1 + i) hi')).trans
+      ((congrArg (·.publicKey)
+          (RSOR.path_getElem! nike D.c.req.back last (k + 1 + i) hi')).symm.trans
+        (congrArg (·.publicKey)
+          (path_drop_getElem! nike geom D.c.req.back last (k + 1) i hi')).symm))
 
 /-- **World 0's relay on the backward path hands on one fresh block.** -/
 theorem backFnRun0_fresh {names : Role → Name} {A : (Protocols.RSOR.backwardWith W).Adversary} (x :
