@@ -422,6 +422,90 @@ theorem path_drop_getElem! (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key 
   · rw [ite_eq_left he, ite_eq_left (by omega)]
   · rw [ite_eq_right he, ite_eq_right (by omega)]
 
+omit nike cipher macS kdfS streamS hvalid hmactag h16 in
+/-- Whether a header builds depends on its path through its length and whether its hops'
+fragments build. -/
+theorem nikeHdrTrace_isSome_path (ks ks' : ℕ → ByteArray) (tag tag' : ℕ → ByteArray → ByteArray)
+    (ge ge' : ℕ → ByteArray) (filler filler' : ByteArray) (path path' : Array PathHop)
+    (hs : path.size = path'.size)
+    (hfr : ∀ mac mac' i, (nikeFragment geom path mac i).isOk
+      = (nikeFragment geom path' mac' i).isOk) (t : ℕ) :
+    (nikeHdrTrace geom ks tag ge filler path t).isSome
+      = (nikeHdrTrace geom ks' tag' ge' filler' path' t).isSome := by
+  induction t with
+  | zero => rfl
+  | succ t ih =>
+    rw [nikeHdrTrace, nikeHdrTrace]
+    cases h : nikeHdrTrace geom ks tag ge filler path t with
+    | none =>
+      rw [h] at ih
+      cases h' : nikeHdrTrace geom ks' tag' ge' filler' path' t with
+      | none => rfl
+      | some s' => rw [h'] at ih; cases ih
+    | some s =>
+      rw [h] at ih
+      cases h' : nikeHdrTrace geom ks' tag' ge' filler' path' t with
+      | none => rw [h'] at ih; cases ih
+      | some s' =>
+        dsimp only
+        have hf : (nikeFragment geom path s.2 (path.size - 1 - t)).isOk
+            = (nikeFragment geom path' s'.2 (path'.size - 1 - t)).isOk := by
+          rw [← hs]
+          exact hfr _ _ _
+        cases hf1 : nikeFragment geom path s.2 (path.size - 1 - t) with
+        | error e =>
+          rw [hf1] at hf
+          cases hf2 : nikeFragment geom path' s'.2 (path'.size - 1 - t) with
+          | error e' => rfl
+          | ok F' => rw [hf2] at hf; cases hf
+        | ok F =>
+          rw [hf1] at hf
+          cases hf2 : nikeFragment geom path' s'.2 (path'.size - 1 - t) with
+          | error e' => rw [hf2] at hf; cases hf
+          | ok F' => rfl
+
+omit cipher macS kdfS streamS hvalid hmactag h16 in
+/-- **Whether the header of a reply's path builds does not depend on the reply's ID.** -/
+theorem pathBuilds_surbReply (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key nike))
+    (s s' : Vector UInt8 16) (n : ℕ) :
+    pathBuilds geom (RSOR.path nike R [.surbReply s]) n
+      ↔ pathBuilds geom (RSOR.path nike R [.surbReply s']) n := by
+  have hc : ∀ (b : ℕ) (t t' : Vector UInt8 16),
+      (commandsToBytes b [RoutingCommand.surbReply t]).isOk
+        = (commandsToBytes b [RoutingCommand.surbReply t']).isOk := fun b t t' => by
+    simp only [commandsToBytes, RoutingCommand.toBytes, Except.isOk, Except.toBool, List.foldl,
+      ByteArray.size_append, Util.Bytes.size_ofVector]
+    split_ifs <;> rfl
+  have hfr : ∀ (t t' : Vector UInt8 16) mac mac' i,
+      (nikeFragment geom (RSOR.path nike R [.surbReply t]) mac i).isOk
+        = (nikeFragment geom (RSOR.path nike R [.surbReply t']) mac' i).isOk :=
+      fun t t' mac mac' i => by
+    unfold nikeFragment
+    rw [RSOR.path_size, RSOR.path_size]
+    by_cases hi : i < R.hops.length
+    · rw [RSOR.path_getElem! nike R _ i hi, RSOR.path_getElem! nike R _ i hi]
+      dsimp only
+      by_cases hl : i + 1 = R.hops.length
+      · rw [ite_eq_left hl, ite_eq_left hl]
+        have := hc (if (i == R.hops.length - 1) = true then geom.perHopRoutingInfoLength
+          else geom.perHopRoutingInfoLength - geom.nextNodeHopLength) t t'
+        generalize commandsToBytes _ [RoutingCommand.surbReply t] = e at this ⊢
+        generalize commandsToBytes _ [RoutingCommand.surbReply t'] = e' at this ⊢
+        cases e <;> cases e' <;>
+          simp_all [bind, Except.bind, pure, Except.pure, Except.isOk, Except.toBool]
+      · rw [ite_eq_right hl, ite_eq_right hl]
+        generalize commandsToBytes _ _ = e
+        cases e <;> simp only [bind, Except.bind, pure, Except.pure, Except.isOk, Except.toBool]
+    · have hd : ∀ last, (RSOR.path nike R last)[i]! = default := fun last =>
+        getElem!_neg _ _ (by rw [RSOR.path_size]; exact hi)
+      rw [hd, hd]
+      generalize commandsToBytes _ _ = e
+      cases e <;> simp only [bind, Except.bind, pure, Except.pure, Except.isOk, Except.toBool]
+  unfold pathBuilds
+  rw [nikeHdrTrace_isSome_path geom _ _ _ _ _ _ _ _ (RSOR.path nike R [.surbReply s])
+    (RSOR.path nike R [.surbReply s']) ((RSOR.path_size nike R _).trans
+      (RSOR.path_size nike R _).symm) (hfr s s') n]
+
 omit cipher macS kdfS streamS hvalid hmactag h16 in
 /-- A path changed at hop `k`, from hop `k + 1` on, is the path from there on. -/
 theorem path_modify_extract (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key nike))

@@ -1067,7 +1067,10 @@ padding. For the layers up to the relay there is the keystream shift: masking th
 string by a function of its tail is a bijection (`shiftHead`, `shiftHead_bijective`), what the
 relay's keystream masks reads that keystream through its tail only (`hopContent_congr_tail`),
 and two headers are the same up to the relay when the head of its keystream in one is the head
-in the other shifted by the difference of what the two mask (`layerHdr_shift`). The split of the draws and the comparison itself are
+in the other shifted by the difference of what the two mask (`layerHdr_shift`). Both worlds
+are to be shifted onto one reference header over the backward path with a fixed reply ID; for
+that, whether the header of a reply's path builds does not depend on the reply's ID
+(`nikeHdrTrace_isSome_path`, `pathBuilds_surbReply`). The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
