@@ -1100,7 +1100,7 @@ what world 1 draws for the onion it sends on (`replySwap_fst`, `replySwap_snd`).
 which the reply's header or the onion sent on do not build are left as events. The two worlds
 draw different things for the challenger, so each is first written as the shared draws (the
 honest relays' keys, the adversary's first phase, the secret of the path) and then its own
-(`backSet`, `propDrawOf_set`; world 1 so in `back1_pre`). World 1's run from a uniform
+(`backSet`, `propDrawOf_set`; world 1 so in `back1_pre`, its own part `back1Inner`). World 1's run from a uniform
 keystream is, on a draw on the backward path whose reply header builds, the shared game on the
 reference header (`back1_run_refRun`, from `backRun1_fnMac`, `tail_splice` and
 `back1_refRun`). For world 0's side of the last step: the front of the padding of a header
@@ -1129,8 +1129,11 @@ game with a sender's packet after the relay (`backPost0_tailRun`), and after the
 its own draws are the common form (`backH`, `back0F_draws`), when the reply's header builds.
 World 1's draws after the shared draws are the common form too (`back1_draws`), with no
 condition. So after the shared draws the two worlds are equal in distribution on the backward
-path. What remains there is to put this under the shared draws and collect the draws on which
-the reply's header or the onion sent on do not build. The split of the draws and the comparison itself are
+path. They are compared through a hybrid after the shared draws (`backMid`): world 1 at the
+exit or when the reply's header does not build, the common draws on the backward path. At the
+exit the hybrid's world 0 plays world 1 from the shared draws (`backE1`). World 0 with a fresh
+start is the hybrid off the draws on which the reply's header does not build
+(`back0F_inner_mid`). World 1's side and the bound are not done. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
