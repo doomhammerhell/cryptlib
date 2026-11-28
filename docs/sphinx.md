@@ -1116,7 +1116,11 @@ from a hop on builds when the route's does (`pathBuilds_drop`). World 0 with a f
 that game as well (`back0F_tailRun`), from the fresh secret, the reply's own ID, and the long
 filler followed by the tail of the relay's keystream under a mask. So on a draw the two worlds
 are one game on different arguments, and what is left is that those arguments have the same
-distribution. The split of the draws and the comparison itself are
+distribution. That is argued with no Sphinx in it, in `NIKESphinxSLUDraws.lean` (the facts
+on uniform strings above are there too): a uniform tuple is its components drawn one by one
+(`evalDistEq_prod`, `evalDistEq_quad`); `drawsCommon` is the form both worlds come to; and
+world 1's draws are that form (`evalDistEq_world1`), its keystream head shifted and the draws
+it does not read dropped. World 0's draws are not yet shown to be. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the

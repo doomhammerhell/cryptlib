@@ -1,0 +1,220 @@
+/-
+SPDX-FileCopyrightText: Copyright (C) 2026 David Stainton
+SPDX-License-Identifier: AGPL-3.0-only
+-/
+
+import Cryptlib.Protocols.Sphinx.KEMSphinxWrap
+import Cryptlib.Protocols.Sphinx.KEMSphinxTailGame
+import Cryptlib.Protocols.Sphinx.KEMSphinxTailDef6
+
+namespace Cryptlib.Protocols.Sphinx.NIKESphinx
+
+open OracleComp OracleSpec ENNReal
+open Cryptlib.Protocols.Sphinx.Common (xorBytes)
+
+/-! # SLU← for NIKE Sphinx: independent uniform draws
+
+Facts about uniform strings and independent draws, with no Sphinx in them, for the last
+comparison of the two worlds on the backward path. -/
+
+section ShiftHead
+
+/-- A string masked by `c`. -/
+def maskVec {L : ℕ} (c : ByteArray) (h : Vector UInt8 L) : Vector UInt8 L :=
+  Util.Bytes.toVecN L (xorBytes (Util.Bytes.ofVector h) c)
+
+theorem ofVector_maskVec {L : ℕ} (c : ByteArray) (h : Vector UInt8 L) :
+    Util.Bytes.ofVector (maskVec c h) = xorBytes (Util.Bytes.ofVector h) c :=
+  Util.Bytes.ofVector_toVecN _ (by
+    rw [Cryptlib.Protocols.Sphinx.Common.size_xorBytes, Util.Bytes.size_ofVector])
+
+/-- Masking by a fixed string is a bijection: it undoes itself. -/
+theorem maskVec_bijective {L : ℕ} (c : ByteArray) : Function.Bijective (maskVec (L := L) c) :=
+  Function.Involutive.bijective fun h => by
+    show Util.Bytes.toVecN L (xorBytes (Util.Bytes.ofVector (maskVec c h)) c) = h
+    rw [ofVector_maskVec, Cryptlib.Protocols.Sphinx.Common.xorBytes_xorBytes,
+      Util.Bytes.toVecN_ofVector]
+
+end ShiftHead
+
+section Draws
+
+open Cryptlib.Protocols.Sphinx.KEMSphinx (padFiller ofVector_padFiller padFiller_bijective
+  evalDistEq_pair_of_bijective)
+
+/-- **A prefix of a uniform string is a uniform string.** -/
+theorem evalDistEq_prefix {δ : Type} {R m : ℕ} (hm : m ≤ R) (K : ByteArray → ProbComp δ) :
+    ($ᵗ (Vector UInt8 R) >>= fun r => K ((Util.Bytes.ofVector r).extract 0 m))
+      =ᵈ ($ᵗ (Vector UInt8 m) >>= fun w => K (Util.Bytes.ofVector w)) := by
+  have hc : m + (R - m) = R := Nat.add_sub_cancel' hm
+  have e : ∀ (w : Vector UInt8 m) (t : Vector UInt8 (R - m)),
+      (Util.Bytes.ofVector (padFiller hc ByteArray.empty w t)).extract 0 m
+        = Util.Bytes.ofVector w := fun w t => by
+    rw [ofVector_padFiller]
+    have := Util.Bytes.extract_append_left (Util.Bytes.ofVector w)
+      (xorBytes (Util.Bytes.ofVector t) ByteArray.empty)
+    rw [Util.Bytes.size_ofVector] at this
+    exact this
+  refine EvalDistEq.trans (evalDistEq_pair_of_bijective (padFiller_bijective hc ByteArray.empty)
+    (fun r => K ((Util.Bytes.ofVector r).extract 0 m))).symm ?_
+  exact EvalDistEq.bind_right _ fun w =>
+    (EvalDistEq.bind_right _ fun t => by rw [e w t]).trans
+      (OracleComp.EvalDistEq.bind_const _ _)
+
+/-- **A prefix of a uniform string followed by a masked uniform string is a longer prefix of a
+uniform string.** -/
+theorem evalDistEq_filler {δ : Type} {R a b : ℕ} (hab : a + b ≤ R) (M : ByteArray)
+    (K : ByteArray → ProbComp δ) :
+    (do
+      let r ← $ᵗ (Vector UInt8 R)
+      let t ← $ᵗ (Vector UInt8 b)
+      K ((Util.Bytes.ofVector r).extract 0 a ++ xorBytes (Util.Bytes.ofVector t) M))
+      =ᵈ ($ᵗ (Vector UInt8 R) >>= fun r => K ((Util.Bytes.ofVector r).extract 0 (a + b))) := by
+  refine (evalDistEq_prefix (le_trans (Nat.le_add_right a b) hab) (fun f =>
+    $ᵗ (Vector UInt8 b) >>= fun t => K (f ++ xorBytes (Util.Bytes.ofVector t) M))).trans ?_
+  refine EvalDistEq.trans ?_ (evalDistEq_prefix hab K).symm
+  have h := evalDistEq_pair_of_bijective (padFiller_bijective (rfl : a + b = a + b) M)
+    (fun w => K (Util.Bytes.ofVector w))
+  simpa only [ofVector_padFiller] using h
+
+/-- **A uniform string whose head is masked by a function of its tail** is a uniform head and
+a uniform tail. -/
+theorem evalDistEq_shiftHead {δ : Type} {n L : ℕ} (hL : L ≤ n) (Δ : ByteArray → ByteArray)
+    (K : ByteArray → ByteArray → ProbComp δ) :
+    ($ᵗ (Vector UInt8 n) >>= fun U =>
+        K (xorBytes ((Util.Bytes.ofVector U).extract 0 L)
+          (Δ ((Util.Bytes.ofVector U).extract L n))) ((Util.Bytes.ofVector U).extract L n))
+      =ᵈ (do
+        let t ← $ᵗ (Vector UInt8 (n - L))
+        let X ← $ᵗ (Vector UInt8 L)
+        K (Util.Bytes.ofVector X) (Util.Bytes.ofVector t)) := by
+  have hc : L + (n - L) = n := Nat.add_sub_cancel' hL
+  have e : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
+      Util.Bytes.ofVector (padFiller hc (KEMSphinx.zeroBytes (n - L)) h t)
+        = Util.Bytes.ofVector h ++ Util.Bytes.ofVector t := fun h t => by
+    rw [ofVector_padFiller, KEMSphinx.xorBytes_zeroBytes]
+  have e1 : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
+      (Util.Bytes.ofVector h ++ Util.Bytes.ofVector t).extract 0 L = Util.Bytes.ofVector h :=
+      fun h t => by
+    have := Util.Bytes.extract_append_left (Util.Bytes.ofVector h) (Util.Bytes.ofVector t)
+    rw [Util.Bytes.size_ofVector] at this
+    exact this
+  have e2 : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
+      (Util.Bytes.ofVector h ++ Util.Bytes.ofVector t).extract L n = Util.Bytes.ofVector t :=
+      fun h t => by
+    have := Util.Bytes.extract_append_right (Util.Bytes.ofVector h) (Util.Bytes.ofVector t)
+    rw [Util.Bytes.size_ofVector, Util.Bytes.size_ofVector, hc] at this
+    exact this
+  refine EvalDistEq.trans (evalDistEq_pair_of_bijective
+    (padFiller_bijective hc (KEMSphinx.zeroBytes (n - L)))
+    (fun U => K (xorBytes ((Util.Bytes.ofVector U).extract 0 L)
+      (Δ ((Util.Bytes.ofVector U).extract L n))) ((Util.Bytes.ofVector U).extract L n))).symm ?_
+  simp only [e, e1, e2]
+  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.bind_right _ fun t => ?_
+  have h := KEMSphinx.evalDistEq_of_bijective
+    (maskVec_bijective (L := L) (Δ (Util.Bytes.ofVector t)))
+    (fun X => K (Util.Bytes.ofVector X) (Util.Bytes.ofVector t))
+  simpa only [ofVector_maskVec] using h
+
+/-- A uniform pair is two uniform draws. -/
+theorem evalDistEq_prod {α β δ : Type} [SampleableType α] [SampleableType β]
+    (K : α × β → ProbComp δ) :
+    ($ᵗ (α × β) >>= K) =ᵈ (do let a ← $ᵗ α; let b ← $ᵗ β; K (a, b)) :=
+  (evalDistEq_pair_of_bijective (g := Prod.mk) ⟨fun _ _ h => h, fun y => ⟨y, rfl⟩⟩ K).symm
+
+/-- A uniform quadruple is four uniform draws. -/
+theorem evalDistEq_quad {α β γ ι δ : Type} [SampleableType α] [SampleableType β]
+    [SampleableType γ] [SampleableType ι] (K : α × β × γ × ι → ProbComp δ) :
+    ($ᵗ (α × β × γ × ι) >>= K)
+      =ᵈ (do
+        let a ← $ᵗ α
+        let b ← $ᵗ β
+        let c ← $ᵗ γ
+        let i ← $ᵗ ι
+        K (a, b, c, i)) :=
+  (evalDistEq_prod K).trans (EvalDistEq.bind_right _ fun a =>
+    (evalDistEq_prod fun r => K (a, r)).trans (EvalDistEq.bind_right _ fun b =>
+      evalDistEq_prod fun r => K (a, b, r)))
+
+section Worlds
+
+variable {F B S I KM SD Key G : Type} [SampleableType F] [SampleableType B] [SampleableType S]
+  [SampleableType I] [SampleableType KM] [SampleableType SD] [SampleableType Key]
+  [SampleableType G] {n L R : ℕ}
+
+/-- **The draws both worlds come to on the backward path**: the forward path's draw, the
+reply's payload key, then a sender's secret, filler and reply ID for the layers after the
+relay, the block handed on, the relay's MAC key, and a uniform head for its keystream. -/
+def drawsCommon (H : F → S → KM → ByteArray → Key → I → Vector UInt8 R → G → ProbComp Bool) :
+    ProbComp Bool := do
+  let f ← $ᵗ F
+  let sk ← $ᵗ S
+  let key ← $ᵗ Key
+  let fil ← $ᵗ (Vector UInt8 R)
+  let sid ← $ᵗ I
+  let g ← $ᵗ G
+  let km ← $ᵗ KM
+  let X ← $ᵗ (Vector UInt8 L)
+  H f sk km (Util.Bytes.ofVector X) key sid fil g
+
+/-- **World 1's draws are those.** Its keystream's head is shifted by a function of its tail
+and of the other draws; the tail, the relay's blinding seed and two blocks are not read
+otherwise; of its randomness it reads the forward draw and the payload key, and of the onion's
+the first draw and the reply ID. -/
+theorem evalDistEq_world1 (hL : L ≤ n) (Δ : F × B × S × I → KM → SD → ByteArray → ByteArray)
+    (H : F → S → KM → ByteArray → Key → I → Vector UInt8 R → G → ProbComp Bool) :
+    (do
+      let r ← $ᵗ (F × B × S × I)
+      let rx ← $ᵗ ((Key × Vector UInt8 R) × B × S × I)
+      let bx ← $ᵗ G
+      let km ← $ᵗ KM
+      let seed ← $ᵗ SD
+      let _u ← $ᵗ G
+      let _v ← $ᵗ G
+      let U ← $ᵗ (Vector UInt8 n)
+      H r.1 r.2.2.1 km (xorBytes ((Util.Bytes.ofVector U).extract 0 L)
+        (Δ r km seed ((Util.Bytes.ofVector U).extract L n))) rx.1.1 rx.2.2.2 rx.1.2 bx)
+      =ᵈ drawsCommon (L := L) H := by
+  have step : ∀ (r : F × B × S × I) (rx : (Key × Vector UInt8 R) × B × S × I) (bx : G) (km : KM),
+      (do
+        let seed ← $ᵗ SD
+        let _u ← $ᵗ G
+        let _v ← $ᵗ G
+        let U ← $ᵗ (Vector UInt8 n)
+        H r.1 r.2.2.1 km (xorBytes ((Util.Bytes.ofVector U).extract 0 L)
+          (Δ r km seed ((Util.Bytes.ofVector U).extract L n))) rx.1.1 rx.2.2.2 rx.1.2 bx)
+        =ᵈ ($ᵗ (Vector UInt8 L) >>= fun X =>
+          H r.1 r.2.2.1 km (Util.Bytes.ofVector X) rx.1.1 rx.2.2.2 rx.1.2 bx) :=
+      fun r rx bx km =>
+    (EvalDistEq.bind_right _ fun seed =>
+      (EvalDistEq.bind_right _ fun _ =>
+        (EvalDistEq.bind_right _ fun _ =>
+          (evalDistEq_shiftHead hL (Δ r km seed) (fun X _ =>
+            H r.1 r.2.2.1 km X rx.1.1 rx.2.2.2 rx.1.2 bx)).trans
+            (OracleComp.EvalDistEq.bind_const _ _)).trans
+          (OracleComp.EvalDistEq.bind_const _ _)).trans
+        (OracleComp.EvalDistEq.bind_const _ _)).trans
+      (OracleComp.EvalDistEq.bind_const _ _)
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => EvalDistEq.bind_right _ fun rx =>
+    EvalDistEq.bind_right _ fun bx => EvalDistEq.bind_right _ fun km => step r rx bx km) ?_
+  refine EvalDistEq.trans (evalDistEq_quad _) ?_
+  unfold drawsCommon
+  dsimp only
+  refine EvalDistEq.bind_right _ fun f => ?_
+  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.bind_right _ fun sk => ?_
+  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (evalDistEq_quad _) ?_
+  dsimp only
+  refine EvalDistEq.trans (evalDistEq_prod _) ?_
+  dsimp only
+  refine EvalDistEq.bind_right _ fun key => EvalDistEq.bind_right _ fun fil => ?_
+  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_const _ _) ?_
+  exact OracleComp.EvalDistEq.bind_const _ _
+
+end Worlds
+
+end Draws
+
+end Cryptlib.Protocols.Sphinx.NIKESphinx

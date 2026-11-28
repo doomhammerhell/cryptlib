@@ -4,6 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -/
 
 import Cryptlib.Protocols.Sphinx.NIKESphinxSLUShift
+import Cryptlib.Protocols.Sphinx.NIKESphinxSLUDraws
 
 namespace Cryptlib.Protocols.Sphinx.NIKESphinx
 
@@ -27,108 +28,6 @@ open Cryptlib.Protocols.RSOR (Role)
 
 The fresh-start world of `NIKESphinxSLUDrop.lean` and world 1 with the onion built like a
 reply layer, compared through one game. -/
-
-section ShiftHead
-
-/-- A string masked by `c`. -/
-def maskVec {L : ℕ} (c : ByteArray) (h : Vector UInt8 L) : Vector UInt8 L :=
-  Util.Bytes.toVecN L (xorBytes (Util.Bytes.ofVector h) c)
-
-theorem ofVector_maskVec {L : ℕ} (c : ByteArray) (h : Vector UInt8 L) :
-    Util.Bytes.ofVector (maskVec c h) = xorBytes (Util.Bytes.ofVector h) c :=
-  Util.Bytes.ofVector_toVecN _ (by
-    rw [Cryptlib.Protocols.Sphinx.Common.size_xorBytes, Util.Bytes.size_ofVector])
-
-/-- Masking by a fixed string is a bijection: it undoes itself. -/
-theorem maskVec_bijective {L : ℕ} (c : ByteArray) : Function.Bijective (maskVec (L := L) c) :=
-  Function.Involutive.bijective fun h => by
-    show Util.Bytes.toVecN L (xorBytes (Util.Bytes.ofVector (maskVec c h)) c) = h
-    rw [ofVector_maskVec, Cryptlib.Protocols.Sphinx.Common.xorBytes_xorBytes,
-      Util.Bytes.toVecN_ofVector]
-
-end ShiftHead
-
-section Draws
-
-open Cryptlib.Protocols.Sphinx.KEMSphinx (padFiller ofVector_padFiller padFiller_bijective
-  evalDistEq_pair_of_bijective)
-
-/-- **A prefix of a uniform string is a uniform string.** -/
-theorem evalDistEq_prefix {δ : Type} {R m : ℕ} (hm : m ≤ R) (K : ByteArray → ProbComp δ) :
-    ($ᵗ (Vector UInt8 R) >>= fun r => K ((Util.Bytes.ofVector r).extract 0 m))
-      =ᵈ ($ᵗ (Vector UInt8 m) >>= fun w => K (Util.Bytes.ofVector w)) := by
-  have hc : m + (R - m) = R := Nat.add_sub_cancel' hm
-  have e : ∀ (w : Vector UInt8 m) (t : Vector UInt8 (R - m)),
-      (Util.Bytes.ofVector (padFiller hc ByteArray.empty w t)).extract 0 m
-        = Util.Bytes.ofVector w := fun w t => by
-    rw [ofVector_padFiller]
-    have := Util.Bytes.extract_append_left (Util.Bytes.ofVector w)
-      (xorBytes (Util.Bytes.ofVector t) ByteArray.empty)
-    rw [Util.Bytes.size_ofVector] at this
-    exact this
-  refine EvalDistEq.trans (evalDistEq_pair_of_bijective (padFiller_bijective hc ByteArray.empty)
-    (fun r => K ((Util.Bytes.ofVector r).extract 0 m))).symm ?_
-  exact EvalDistEq.bind_right _ fun w =>
-    (EvalDistEq.bind_right _ fun t => by rw [e w t]).trans
-      (OracleComp.EvalDistEq.bind_const _ _)
-
-/-- **A prefix of a uniform string followed by a masked uniform string is a longer prefix of a
-uniform string.** -/
-theorem evalDistEq_filler {δ : Type} {R a b : ℕ} (hab : a + b ≤ R) (M : ByteArray)
-    (K : ByteArray → ProbComp δ) :
-    (do
-      let r ← $ᵗ (Vector UInt8 R)
-      let t ← $ᵗ (Vector UInt8 b)
-      K ((Util.Bytes.ofVector r).extract 0 a ++ xorBytes (Util.Bytes.ofVector t) M))
-      =ᵈ ($ᵗ (Vector UInt8 R) >>= fun r => K ((Util.Bytes.ofVector r).extract 0 (a + b))) := by
-  refine (evalDistEq_prefix (le_trans (Nat.le_add_right a b) hab) (fun f =>
-    $ᵗ (Vector UInt8 b) >>= fun t => K (f ++ xorBytes (Util.Bytes.ofVector t) M))).trans ?_
-  refine EvalDistEq.trans ?_ (evalDistEq_prefix hab K).symm
-  have h := evalDistEq_pair_of_bijective (padFiller_bijective (rfl : a + b = a + b) M)
-    (fun w => K (Util.Bytes.ofVector w))
-  simpa only [ofVector_padFiller] using h
-
-/-- **A uniform string whose head is masked by a function of its tail** is a uniform head and
-a uniform tail. -/
-theorem evalDistEq_shiftHead {δ : Type} {n L : ℕ} (hL : L ≤ n) (Δ : ByteArray → ByteArray)
-    (K : ByteArray → ByteArray → ProbComp δ) :
-    ($ᵗ (Vector UInt8 n) >>= fun U =>
-        K (xorBytes ((Util.Bytes.ofVector U).extract 0 L)
-          (Δ ((Util.Bytes.ofVector U).extract L n))) ((Util.Bytes.ofVector U).extract L n))
-      =ᵈ (do
-        let t ← $ᵗ (Vector UInt8 (n - L))
-        let X ← $ᵗ (Vector UInt8 L)
-        K (Util.Bytes.ofVector X) (Util.Bytes.ofVector t)) := by
-  have hc : L + (n - L) = n := Nat.add_sub_cancel' hL
-  have e : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
-      Util.Bytes.ofVector (padFiller hc (KEMSphinx.zeroBytes (n - L)) h t)
-        = Util.Bytes.ofVector h ++ Util.Bytes.ofVector t := fun h t => by
-    rw [ofVector_padFiller, KEMSphinx.xorBytes_zeroBytes]
-  have e1 : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
-      (Util.Bytes.ofVector h ++ Util.Bytes.ofVector t).extract 0 L = Util.Bytes.ofVector h :=
-      fun h t => by
-    have := Util.Bytes.extract_append_left (Util.Bytes.ofVector h) (Util.Bytes.ofVector t)
-    rw [Util.Bytes.size_ofVector] at this
-    exact this
-  have e2 : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
-      (Util.Bytes.ofVector h ++ Util.Bytes.ofVector t).extract L n = Util.Bytes.ofVector t :=
-      fun h t => by
-    have := Util.Bytes.extract_append_right (Util.Bytes.ofVector h) (Util.Bytes.ofVector t)
-    rw [Util.Bytes.size_ofVector, Util.Bytes.size_ofVector, hc] at this
-    exact this
-  refine EvalDistEq.trans (evalDistEq_pair_of_bijective
-    (padFiller_bijective hc (KEMSphinx.zeroBytes (n - L)))
-    (fun U => K (xorBytes ((Util.Bytes.ofVector U).extract 0 L)
-      (Δ ((Util.Bytes.ofVector U).extract L n))) ((Util.Bytes.ofVector U).extract L n))).symm ?_
-  simp only [e, e1, e2]
-  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
-  refine EvalDistEq.bind_right _ fun t => ?_
-  have h := KEMSphinx.evalDistEq_of_bijective
-    (maskVec_bijective (L := L) (Δ (Util.Bytes.ofVector t)))
-    (fun X => K (Util.Bytes.ofVector X) (Util.Bytes.ofVector t))
-  simpa only [ofVector_maskVec] using h
-
-end Draws
 
 section Final
 
