@@ -1060,7 +1060,10 @@ the hops after the relay, the path of a route from a hop on is the path from the
 (`path_drop_getElem!`, `path_modify_extract`), so a header spliced at the relay has, after the
 relay, the layers of a header over the route from the next hop on (`layerHdr_spliceAt_route`),
 and the fresh start's hop keys are the keys of that route (`backTail_keys`), the route the
-onion sent on in world 1 is built over. The split of the draws and the comparison itself are
+onion sent on in world 1 is built over. So with a fresh start after the relay, world 0's
+layers there are the layers of a sender's packet over that route from the fresh secret
+(`shortHdr`, `backFresh_layerHdr`), its filler the long filler followed by the front of the
+padding. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
