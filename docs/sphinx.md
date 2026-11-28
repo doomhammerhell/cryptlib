@@ -1120,7 +1120,12 @@ distribution. That is argued with no Sphinx in it, in `NIKESphinxSLUDraws.lean` 
 on uniform strings above are there too): a uniform tuple is its components drawn one by one
 (`evalDistEq_prod`, `evalDistEq_quad`); `drawsCommon` is the form both worlds come to; and
 world 1's draws are that form (`evalDistEq_world1`), its keystream head shifted and the draws
-it does not read dropped. World 0's draws are not yet shown to be. The split of the draws and the comparison itself are
+it does not read dropped. World 0's draws with a fresh start are that form as well
+(`evalDistEq_world0`): the block handed on is fresh, the keystream's head is shifted, the
+filler after the relay becomes a longer prefix of a uniform filler, and the draws are put in
+the common order. What remains on the backward path is to instantiate the two lemmas with the
+games of `back0F_tailRun` and `back1_tailRun`, and to collect the draws on which the reply's
+header or the onion sent on do not build. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the

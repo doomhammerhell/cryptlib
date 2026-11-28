@@ -213,6 +213,102 @@ theorem evalDistEq_world1 (hL : L ≤ n) (Δ : F × B × S × I → KM → SD �
   refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_const _ _) ?_
   exact OracleComp.EvalDistEq.bind_const _ _
 
+/-- **World 0's draws, with a fresh start after the relay, are those too.** The relay decrypts
+one block, so the block it hands on is fresh (`hfresh`); the keystream's head is shifted by a
+function of its tail and of the other draws; and the filler of the layers after the relay, a
+prefix of the reply's filler followed by the keystream's tail under a mask, is a longer prefix
+of a uniform filler. Of its randomness it reads besides the forward draw, the payload key and
+the reply ID. -/
+theorem evalDistEq_world0 {Bk : Type} [SampleableType Bk] [DecidableEq G] {a : ℕ} (hL : L ≤ n)
+    (hab : a + (n - L) ≤ R)
+    (Δ : F × (Bk × Vector UInt8 R) × S × I → KM → Key → ByteArray → ByteArray)
+    (M : Key → ByteArray)
+    (J : F → S → KM → ByteArray → Key → I → ByteArray → (G → G) → ProbComp Bool)
+    (hfresh : ∀ f sk km X key sid fil,
+      (do
+        let u ← $ᵗ G
+        let w ← $ᵗ G
+        let v ← $ᵗ G
+        J f sk km X key sid fil (fun y => if y = u then w else v))
+        =ᵈ ($ᵗ G >>= fun g => J f sk km X key sid fil (fun _ => g))) :
+    (do
+      let r ← $ᵗ (F × (Bk × Vector UInt8 R) × S × I)
+      let w ← $ᵗ G
+      let U ← $ᵗ (Vector UInt8 n)
+      let km ← $ᵗ KM
+      let u ← $ᵗ G
+      let v ← $ᵗ G
+      let d0 ← $ᵗ Key
+      J r.1 r.2.2.1 km (xorBytes ((Util.Bytes.ofVector U).extract 0 L)
+          (Δ r km d0 ((Util.Bytes.ofVector U).extract L n))) d0 r.2.2.2
+        ((Util.Bytes.ofVector r.2.1.2).extract 0 a
+          ++ xorBytes ((Util.Bytes.ofVector U).extract L n) (M d0))
+        (fun y => if y = u then w else v))
+      =ᵈ drawsCommon (L := L) (R := R) (fun f sk km X key sid fil g =>
+        J f sk km X key sid ((Util.Bytes.ofVector fil).extract 0 (a + (n - L)))
+          (fun _ => g)) := by
+  unfold drawsCommon
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => EvalDistEq.bind_right _ fun w =>
+      EvalDistEq.bind_right _ fun U => EvalDistEq.bind_right _ fun km => EvalDistEq.bind_right _
+      fun u => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => EvalDistEq.bind_right _ fun w =>
+      EvalDistEq.bind_right _ fun U => EvalDistEq.bind_right _ fun km =>
+      OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => OracleComp.EvalDistEq.bind_bind_swap _
+      _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => EvalDistEq.bind_right _ fun U =>
+      OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => EvalDistEq.bind_right _ fun U =>
+      EvalDistEq.bind_right _ fun km => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => EvalDistEq.bind_right _ fun U =>
+      EvalDistEq.bind_right _ fun km => EvalDistEq.bind_right _ fun d0 =>
+      OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => OracleComp.EvalDistEq.bind_bind_swap _
+      _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => EvalDistEq.bind_right _ fun km =>
+      OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => EvalDistEq.bind_right _ fun km =>
+      EvalDistEq.bind_right _ fun d0 => EvalDistEq.bind_right _ fun U => hfresh _ _ _ _ _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r => EvalDistEq.bind_right _ fun km =>
+      EvalDistEq.bind_right _ fun d0 => evalDistEq_shiftHead hL (Δ r km d0) (fun X t =>
+    $ᵗ G >>= fun g => J r.1 r.2.2.1 km X d0 r.2.2.2
+      ((Util.Bytes.ofVector r.2.1.2).extract 0 a ++ xorBytes t (M d0)) (fun _ => g))) ?_
+  refine EvalDistEq.trans (evalDistEq_quad _) ?_
+  dsimp only
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => evalDistEq_prod _) ?_
+  dsimp only
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => OracleComp.EvalDistEq.bind_bind_swap _
+      _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      EvalDistEq.bind_right _ fun sid => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      EvalDistEq.bind_right _ fun sid => EvalDistEq.bind_right _ fun km =>
+      OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      EvalDistEq.bind_right _ fun sid => EvalDistEq.bind_right _ fun km => EvalDistEq.bind_right _
+      fun d0 => evalDistEq_filler hab (M d0) (fun fl =>
+    $ᵗ (Vector UInt8 L) >>= fun X => $ᵗ G >>= fun g =>
+      J f sk km (Util.Bytes.ofVector X) d0 sid fl (fun _ => g))) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      EvalDistEq.bind_right _ fun sid => EvalDistEq.bind_right _ fun km => EvalDistEq.bind_right _
+      fun d0 => EvalDistEq.bind_right _ fun fil => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      EvalDistEq.bind_right _ fun sid => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      EvalDistEq.bind_right _ fun sid => EvalDistEq.bind_right _ fun d0 =>
+      OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      EvalDistEq.bind_right _ fun sid => EvalDistEq.bind_right _ fun d0 => EvalDistEq.bind_right _
+      fun fil => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
+      EvalDistEq.bind_right _ fun d0 => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  exact EvalDistEq.rfl
+
 end Worlds
 
 end Draws
