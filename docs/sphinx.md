@@ -1123,9 +1123,12 @@ world 1's draws are that form (`evalDistEq_world1`), its keystream head shifted 
 it does not read dropped. World 0's draws with a fresh start are that form as well
 (`evalDistEq_world0`): the block handed on is fresh, the keystream's head is shifted, the
 filler after the relay becomes a longer prefix of a uniform filler, and the draws are put in
-the common order. What remains on the backward path is to instantiate the two lemmas with the
-games of `back0F_tailRun` and `back1_tailRun`, and to collect the draws on which the reply's
-header or the onion sent on do not build. The split of the draws and the comparison itself are
+the common order. For that the shared games take the relay's decryption as a function, and world 1 hands on
+one block. World 0 is instantiated: what it does with a fresh start, on a draw, is the shared
+game with a sender's packet after the relay (`backPost0_tailRun`), and after the shared draws
+its own draws are the common form (`backH`, `back0F_draws`), when the reply's header builds.
+What remains on the backward path is the same for world 1, and to collect the draws on which
+the reply's header or the onion sent on do not build. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
