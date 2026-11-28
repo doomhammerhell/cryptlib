@@ -28,6 +28,65 @@ open Cryptlib.Protocols.RSOR (Role)
 The fresh-start world of `NIKESphinxSLUDrop.lean` and world 1 with the onion built like a
 reply layer, compared through one game. -/
 
+section ShiftHead
+
+/-- A string of `n` bytes, its first `L` masked by `Δ` of the string. -/
+def shiftHead {n : ℕ} (L : ℕ) (Δ : Vector UInt8 n → ByteArray) (U : Vector UInt8 n) :
+    Vector UInt8 n :=
+  Util.Bytes.toVecN n (xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U)
+    ++ (Util.Bytes.ofVector U).extract L n)
+
+theorem ofVector_shiftHead {n : ℕ} (L : ℕ) (hL : L ≤ n) (Δ : Vector UInt8 n → ByteArray)
+    (U : Vector UInt8 n) :
+    Util.Bytes.ofVector (shiftHead L Δ U)
+      = xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U)
+        ++ (Util.Bytes.ofVector U).extract L n :=
+  Util.Bytes.ofVector_toVecN _ (by
+    rw [ByteArray.size_append, Cryptlib.Protocols.Sphinx.Common.size_xorBytes,
+      ByteArray.size_extract, ByteArray.size_extract, Util.Bytes.size_ofVector]
+    omega)
+
+/-- **Masking the head by a function of the tail is a bijection**: it undoes itself. -/
+theorem shiftHead_bijective {n : ℕ} (L : ℕ) (hL : L ≤ n) (Δ : Vector UInt8 n → ByteArray)
+    (hΔ : ∀ U U' : Vector UInt8 n, (Util.Bytes.ofVector U').extract L n
+      = (Util.Bytes.ofVector U).extract L n → Δ U' = Δ U) :
+    Function.Bijective (shiftHead L Δ) := by
+  have hinv : Function.Involutive (shiftHead L Δ) := fun U => by
+    have hV := ofVector_shiftHead L hL Δ U
+    have hs : (xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U)).size = L := by
+      rw [Cryptlib.Protocols.Sphinx.Common.size_xorBytes, ByteArray.size_extract,
+        Util.Bytes.size_ofVector]
+      omega
+    have ht : ((Util.Bytes.ofVector U).extract L n).size = n - L := by
+      rw [ByteArray.size_extract, Util.Bytes.size_ofVector]
+      omega
+    have h2 : (Util.Bytes.ofVector (shiftHead L Δ U)).extract L n
+        = (Util.Bytes.ofVector U).extract L n := by
+      have := Util.Bytes.extract_append_right
+        (xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U))
+        ((Util.Bytes.ofVector U).extract L n)
+      rw [hs, ht, Nat.add_sub_cancel' hL] at this
+      rw [hV]
+      exact this
+    have h1 : (Util.Bytes.ofVector (shiftHead L Δ U)).extract 0 L
+        = xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U) := by
+      have := Util.Bytes.extract_append_left
+        (xorBytes ((Util.Bytes.ofVector U).extract 0 L) (Δ U))
+        ((Util.Bytes.ofVector U).extract L n)
+      rw [hs] at this
+      rw [hV]
+      exact this
+    have ha := Util.Bytes.append_extract (Util.Bytes.ofVector U) L
+      (by rw [Util.Bytes.size_ofVector]; exact hL)
+    rw [Util.Bytes.size_ofVector] at ha
+    show Util.Bytes.toVecN n (xorBytes ((Util.Bytes.ofVector (shiftHead L Δ U)).extract 0 L)
+      (Δ (shiftHead L Δ U)) ++ (Util.Bytes.ofVector (shiftHead L Δ U)).extract L n) = U
+    rw [h1, h2, hΔ U (shiftHead L Δ U) h2, Cryptlib.Protocols.Sphinx.Common.xorBytes_xorBytes, ha,
+      Util.Bytes.toVecN_ofVector]
+  exact hinv.bijective
+
+end ShiftHead
+
 section Final
 
 variable (nike : NIKE) (cipher : WideBlockCipher) (macS : MAC) (kdfS : KDF)
@@ -109,6 +168,69 @@ theorem layerHdr_join (ks ks' : ℕ → ByteArray) (tag tag' : ℕ → ByteArray
         hks' htag' hcmd' hT' hge1').1, hX, hpad, hgj]
   exact layerHdr_front nike geom ks ks' tag tag' ge ge' filler filler' path path' j (by omega)
     (by omega) h hM htj hT hT' hnnh hle hn hn' hfill hfill' htag htag' hgej (hgj ▸ hgej)
+
+omit cipher macS kdfS streamS hvalid hmactag h16 in
+/-- What hop `j`'s keystream masks reads that keystream through its tail only. -/
+theorem hopContent_congr_tail (ks ks' : ℕ → ByteArray) (tag : ℕ → ByteArray → ByteArray)
+    (ge : ℕ → ByteArray) (filler : ByteArray) (path : Array PathHop) (j : ℕ)
+    (hj : j + 1 < path.size)
+    (hks : ∀ k, (ks k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (hks' : ∀ k, (ks' k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (h : ∀ i, i ≠ j → ks i = ks' i)
+    (hr : (ks j).extract ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+        geom.perHopRoutingInfoLength) (geom.routingInfoLength + geom.perHopRoutingInfoLength) =
+        (ks' j).extract ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+        geom.perHopRoutingInfoLength) (geom.routingInfoLength + geom.perHopRoutingInfoLength)) :
+    hopContent nike geom ks tag ge filler path j = hopContent nike geom ks' tag ge filler path j :=
+  hopContent_congr nike geom ks ks' tag tag ge ge filler path j hj
+    (fun i hi => ⟨h i (by omega), rfl, rfl⟩)
+    (padAt_congr_rest geom ks ks' hks hks' j (fun i hi => h i (by omega)) hr)
+
+omit cipher macS kdfS streamS hvalid hmactag h16 in
+/-- **The keystream shift at hop `j`.** Two headers are the same up to hop `j` when the head of
+hop `j`'s keystream in one is its head in the other, shifted by the difference of what the two
+mask. -/
+theorem layerHdr_shift (ks ks' : ℕ → ByteArray) (tag tag' : ℕ → ByteArray → ByteArray)
+    (ge ge' : ℕ → ByteArray) (filler filler' : ByteArray) (path path' : Array PathHop)
+    (j : ℕ) (hj : j + 1 < path.size) (hj' : j + 1 < path'.size)
+    (h : ∀ i < j, ks i = ks' i ∧ tag i = tag' i ∧ ge i = ge' i
+      ∧ path[i]!.commands = path'[i]!.commands ∧ path[i + 1]!.id = path'[i + 1]!.id)
+    (hgj : ge j = ge' j) (htj : tag j = tag' j)
+    (hhead : (ks' j).extract 0 ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (j + 1) *
+        geom.perHopRoutingInfoLength)
+      = xorBytes ((ks j).extract 0 ((geom.routingInfoLength + geom.perHopRoutingInfoLength) -
+          (j + 1) * geom.perHopRoutingInfoLength))
+        (xorBytes (hopContent nike geom ks tag ge filler path j)
+          (hopContent nike geom ks' tag' ge' filler' path' j)))
+    (hT : (nikeHdrTrace geom ks tag ge filler path (path.size - j)).isSome)
+    (hT' : (nikeHdrTrace geom ks' tag' ge' filler' path' (path'.size - j)).isSome)
+    (hnnh : geom.nextNodeHopLength = nextNodeHopLength)
+    (hle : geom.nextNodeHopLength ≤ geom.perHopRoutingInfoLength)
+    (hrouting : geom.routingInfoLength = geom.perHopRoutingInfoLength * geom.nrHops)
+    (hn : path.size ≤ geom.nrHops) (hn' : path'.size ≤ geom.nrHops)
+    (hfill : filler.size = (geom.nrHops - path.size) * geom.perHopRoutingInfoLength)
+    (hfill' : filler'.size = (geom.nrHops - path'.size) * geom.perHopRoutingInfoLength)
+    (hks : ∀ k, (ks k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength)) (hks' : ∀ k,
+        (ks' k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (htag : ∀ i m, (tag i m).size = macLength) (htag' : ∀ i m, (tag' i m).size = macLength)
+    (hcmd : path[j]!.commands = []) (hcmd' : path'[j]!.commands = [])
+    (hgej : (ge j).size = nike.publicKeySize)
+    (hge1 : (ge (j + 1)).size = nike.publicKeySize)
+    (hge1' : (ge' (j + 1)).size = nike.publicKeySize) :
+    nikeHdrTrace geom ks tag ge filler path path.size
+        = nikeHdrTrace geom ks' tag' ge' filler' path' path'.size
+      ∧ ∀ i, i ≤ j → layerHdr geom ks tag ge filler path i
+        = layerHdr geom ks' tag' ge' filler' path' i := by
+  have hc := (hdrMsg_content nike geom ks tag ge filler path j hj hnnh hle hrouting hn hfill hks
+    htag hcmd hT hge1).2
+  have hc' := (hdrMsg_content nike geom ks' tag' ge' filler' path' j hj' hnnh hle hrouting hn'
+    hfill' hks' htag' hcmd' hT' hge1').2
+  refine layerHdr_join nike geom ks ks' tag tag' ge ge' filler filler' path path' j hj hj' h hgj
+    htj ?_ hT hT' hnnh hle hrouting hn hn' hfill hfill' hks hks' htag htag' hcmd hcmd' hgej hge1
+    hge1'
+  rw [hhead, KEMSphinx.xorBytes_shift _ _ _ (hc'.trans hc.symm) (by
+    rw [ByteArray.size_extract, hks, hc']
+    omega)]
 
 omit nike cipher macS kdfS streamS hvalid hmactag h16 in
 /-- **A header whose hops' functions are spliced at hop `j`**: its layers after hop `j` are
