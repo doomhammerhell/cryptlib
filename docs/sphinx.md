@@ -1106,7 +1106,13 @@ reference header (`back1_run_refRun`, from `backRun1_fnMac`, `tail_splice` and
 `back1_refRun`). For world 0's side of the last step: the front of the padding of a header
 spliced at the relay is the tail of the relay's keystream under a mask that reads the other
 hops only (`frontPad_spliceAt`), and the first layer's header of a sender's packet has a
-header's length when its path's header builds (`shortHdr_zero_size`). The split of the draws and the comparison itself are
+header's length when its path's header builds (`shortHdr_zero_size`). The form both worlds are
+brought to is the shared game with a sender's packet after the relay (`backTailRun`): the relay
+forwards the first layer's header of a sender's packet over the route from the challenge
+position on, from a secret, a reply ID and a filler, and the sender refuses its last layer's.
+World 1 with the onion built like a reply layer is that game from what it draws for the onion
+(`back1_tailRun`), when the reply's header and the onion build; the header of a route's path
+from a hop on builds when the route's does (`pathBuilds_drop`). The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
