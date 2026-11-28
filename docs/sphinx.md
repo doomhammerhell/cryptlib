@@ -1079,7 +1079,13 @@ filler of world 0's layers after the relay. A route's header builds when its las
 fragment does (`pathBuilds_route`), so a header that builds from the relay's layer on builds
 whole. With these the reply's header in either world, its hops' functions spliced at the
 relay, has the first layer's header and the relay's layer's header of the reference header
-(`backHdr_shift`). The split of the draws and the comparison itself are
+(`backHdr_shift`; the difference of what the two mask is `backDelta`). So world 0 with a fresh
+start after the relay is, on a draw on which the reply's header builds, the shared game on the
+reference header (`backRefRun`, `back0F_refRun`, with `backFrontKeys`, `filler_size`): the
+relay's keystream there is its head shifted, and what the relay forwards and the sender refuses
+are the first and the last layer's header of a sender's packet from the fresh secret, whose
+filler is the long filler followed by the front of the padding. World 1 is not yet written in
+that form. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
