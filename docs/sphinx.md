@@ -1100,7 +1100,10 @@ what world 1 draws for the onion it sends on (`replySwap_fst`, `replySwap_snd`).
 which the reply's header or the onion sent on do not build are left as events. The two worlds
 draw different things for the challenger, so each is first written as the shared draws (the
 honest relays' keys, the adversary's first phase, the secret of the path) and then its own
-(`backSet`, `propDrawOf_set`; world 1 so in `back1_pre`). The split of the draws and the comparison itself are
+(`backSet`, `propDrawOf_set`; world 1 so in `back1_pre`). World 1's run from a uniform
+keystream is, on a draw on the backward path whose reply header builds, the shared game on the
+reference header (`back1_run_refRun`, from `backRun1_fnMac`, `tail_splice` and
+`back1_refRun`). The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
