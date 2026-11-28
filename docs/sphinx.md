@@ -1127,7 +1127,9 @@ the common order. For that the shared games take the relay's decryption as a fun
 one block. World 0 is instantiated: what it does with a fresh start, on a draw, is the shared
 game with a sender's packet after the relay (`backPost0_tailRun`), and after the shared draws
 its own draws are the common form (`backH`, `back0F_draws`), when the reply's header builds.
-What remains on the backward path is the same for world 1, and to collect the draws on which
+World 1's draws after the shared draws are the common form too (`back1_draws`), with no
+condition. So after the shared draws the two worlds are equal in distribution on the backward
+path. What remains there is to put this under the shared draws and collect the draws on which
 the reply's header or the onion sent on do not build. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
