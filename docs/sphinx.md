@@ -1141,7 +1141,16 @@ exit, differs from world 1 played from a uniform keystream by at most the chance
 relay is on the backward path and the reply's header does not build, and the chance that it
 builds there and the onion sent on does not. Neither chance is bounded. With
 `back0E_sub_back0F_le` this leaves, for the distance between the two worlds from a uniform
-keystream, the exit case: world 0 against the hybrid that plays world 1 at the exit. The split of the draws and the comparison itself are
+keystream, the exit case: world 0 against the hybrid that plays world 1 at the exit. The plan
+for it is the KEM proof's (`KEMSphinxSLURelay.lean`, from `exitRelay` to `backUniform_le`):
+under its own header the exit relay delivers the sender's message and replies with one
+encryption under the SURB's payload key (`exitRelay`); so at the exit world 0 from a uniform
+keystream is a game whose relay asks for one encryption (`exitRun0_eq`, `exitOracle`,
+`exitOracle_once`), up to draws that are not good (`exitGood`, `exit_real_le`), and that game
+is the encrypt-once game with the cipher (`exit_real_evalDistEq`); world 1 at the exit is the
+same game with a uniform block for the encryption (`exitRun1_eq`, `exit_ideal_le`); so the
+two differ by the advantage against one encryption (`Primitives.WideBlockCipher.oneEncExp`)
+and the draws that are not good. None of this is ported to NIKE Sphinx yet. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
