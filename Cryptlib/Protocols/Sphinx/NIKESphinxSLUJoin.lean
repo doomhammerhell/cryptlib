@@ -87,6 +87,48 @@ theorem shiftHead_bijective {n : ℕ} (L : ℕ) (hL : L ≤ n) (Δ : Vector UInt
 
 end ShiftHead
 
+section Draws
+
+open Cryptlib.Protocols.Sphinx.KEMSphinx (padFiller ofVector_padFiller padFiller_bijective
+  evalDistEq_pair_of_bijective)
+
+/-- **A prefix of a uniform string is a uniform string.** -/
+theorem evalDistEq_prefix {δ : Type} {R m : ℕ} (hm : m ≤ R) (K : ByteArray → ProbComp δ) :
+    ($ᵗ (Vector UInt8 R) >>= fun r => K ((Util.Bytes.ofVector r).extract 0 m))
+      =ᵈ ($ᵗ (Vector UInt8 m) >>= fun w => K (Util.Bytes.ofVector w)) := by
+  have hc : m + (R - m) = R := Nat.add_sub_cancel' hm
+  have e : ∀ (w : Vector UInt8 m) (t : Vector UInt8 (R - m)),
+      (Util.Bytes.ofVector (padFiller hc ByteArray.empty w t)).extract 0 m
+        = Util.Bytes.ofVector w := fun w t => by
+    rw [ofVector_padFiller]
+    have := Util.Bytes.extract_append_left (Util.Bytes.ofVector w)
+      (xorBytes (Util.Bytes.ofVector t) ByteArray.empty)
+    rw [Util.Bytes.size_ofVector] at this
+    exact this
+  refine EvalDistEq.trans (evalDistEq_pair_of_bijective (padFiller_bijective hc ByteArray.empty)
+    (fun r => K ((Util.Bytes.ofVector r).extract 0 m))).symm ?_
+  exact EvalDistEq.bind_right _ fun w =>
+    (EvalDistEq.bind_right _ fun t => by rw [e w t]).trans
+      (OracleComp.EvalDistEq.bind_const _ _)
+
+/-- **A prefix of a uniform string followed by a masked uniform string is a longer prefix of a
+uniform string.** -/
+theorem evalDistEq_filler {δ : Type} {R a b : ℕ} (hab : a + b ≤ R) (M : ByteArray)
+    (K : ByteArray → ProbComp δ) :
+    (do
+      let r ← $ᵗ (Vector UInt8 R)
+      let t ← $ᵗ (Vector UInt8 b)
+      K ((Util.Bytes.ofVector r).extract 0 a ++ xorBytes (Util.Bytes.ofVector t) M))
+      =ᵈ ($ᵗ (Vector UInt8 R) >>= fun r => K ((Util.Bytes.ofVector r).extract 0 (a + b))) := by
+  refine (evalDistEq_prefix (le_trans (Nat.le_add_right a b) hab) (fun f =>
+    $ᵗ (Vector UInt8 b) >>= fun t => K (f ++ xorBytes (Util.Bytes.ofVector t) M))).trans ?_
+  refine EvalDistEq.trans ?_ (evalDistEq_prefix hab K).symm
+  have h := evalDistEq_pair_of_bijective (padFiller_bijective (rfl : a + b = a + b) M)
+    (fun w => K (Util.Bytes.ofVector w))
+  simpa only [ofVector_padFiller] using h
+
+end Draws
+
 section Final
 
 variable (nike : NIKE) (cipher : WideBlockCipher) (macS : MAC) (kdfS : KDF)

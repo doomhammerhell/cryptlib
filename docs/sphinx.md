@@ -1088,7 +1088,15 @@ filler is the long filler followed by the front of the padding. World 1 on a dra
 game (`back1_refRun`): its hops after the relay are the path's own (`tailOf`), the relay
 forwards the onion sent on, and the sender refuses the header that goes with it. So on the
 backward path the two worlds now differ in three things only: the shift of the relay's
-keystream head, what the relay forwards, and what the sender refuses. The split of the draws and the comparison itself are
+keystream head, what the relay forwards, and what the sender refuses. What remains on the
+backward path is on the draws. The plan: split the relay's uniform keystream into its head and
+its tail; for a fixed tail the shift of the head is a bijection, so in both worlds the
+reference header's keystream is a fresh uniform string; in world 0 the tail then enters the
+filler of the layers after the relay only, and that filler, a prefix of the uniform filler
+followed by a masked uniform string, is a longer prefix of a uniform filler
+(`evalDistEq_prefix`, `evalDistEq_filler`), which with the fresh secret and the reply ID is
+what world 1 draws for the onion it sends on (`replySwap_fst`, `replySwap_snd`). The draws on
+which the reply's header or the onion sent on do not build are left as events. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
