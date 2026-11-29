@@ -1243,7 +1243,18 @@ cipher, keystream generator, and the draws those steps do not cover), the advant
 one encryption at the exit, the advantage in `dropGame`, and the event chances above. What
 this does not give: the `swapPair` term is not bounded (the comparison at the honest sender is
 not started for NIKE Sphinx), the event chances are not bounded, and `keyGame` and `dropGame`
-are games on our NIKE and KDF, not reduced to a Diffie-Hellman assumption. The split of the draws
+are games on our NIKE and KDF, not reduced to a Diffie-Hellman assumption.
+
+The plan for the comparison at the honest sender is the KEM proof's (`KEMSphinxSLUSender.lean`,
+up to `swapPair_le`). The fresh forward onion over the rest of the backward path
+(`Protocols.RSOR.freshSwap`) and the onion built like a reply layer (`replySwap`) differ in
+their last layer only, which is the sender's: its commands (a recipient, or a reply ID) and its
+payload (the padded message, or a uniform block). So both worlds are taken, at the sender's
+place, through the key game, the MAC, the payload cipher and the keystream generator, with the
+steps of `NIKESphinxPay.lean` at `Role.sender`; then, from a uniform keystream at the sender
+and an ideal payload cipher there, the last layer's header bytes of the one are those of the
+other with the head of the keystream shifted (as in `hdrMsg_shift`), and the block under the
+hops in front is uniform in both. None of this is started for NIKE Sphinx. The split of the draws
 and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU←
