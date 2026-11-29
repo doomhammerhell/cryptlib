@@ -1325,8 +1325,9 @@ answer, and the sender replies to nothing under it. Step 4 is done (`swap_unifor
 two games played from a uniform keystream at the sender differ by at most the chance of a
 draw that is not good (`swapFinalDraw`, `swapFinalGood`). The shifted keystream of a uniform
 keystream is uniform (`evalDistEq_swapShift`, from `evalDistEq_headMask`), each game is
-written with its keystream drawn last (`swapIdeal_evalDistEq`, `swapZ`), a world's draws are
-the shared draws and then the challenger's own (`swapDrawOf_set`), the fresh onion's block
+written with its keystream drawn last (`propIdeal_evalDistEq`, `propZ`, for any property and
+role), a world's draws are the shared draws and then the challenger's own
+(`swapDrawOf_set`), the fresh onion's block
 under the hops in front is uniform, and its message and receiver are not read. Step 5 is done
 as well. The five steps, with what each uses:
 
@@ -1432,7 +1433,13 @@ shifted keystream, has the bytes under the relay's tag and the view of the world
 request with the cut path. Both worlds are written in one closed form (`tbWorld`, with
 `tailBackMS_mid`, `tailBackMS_cut`, `tailBackViewS_mid`, `tailBackViewS_cut`,
 `backHdrBytes_some`); the payload carries the same reply block, since the two backward paths
-have the same first hop. The run and the draws for this comparison are not started. The
+have the same first hop. The run follows too (`tailBackRun_shift`, with `tbHops_mid`,
+`tbHops_cut`): on the good draws the game of the request with the whole path, at the shifted
+keystream, is the game of the request with the cut path. The relay refuses the header of the
+reply's layer at its position, and replies to nothing under it: on the whole path it is the
+header of a hop in the middle (`replyOf_layerHdr`) or of the end of a reply's path, on the cut
+path of the end of a reply's path (`replyOf_join_reply`). The draws for this comparison are
+not started. The
 plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
 of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 

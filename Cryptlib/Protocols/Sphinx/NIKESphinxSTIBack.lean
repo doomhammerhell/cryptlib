@@ -132,6 +132,87 @@ def tbGe (Q : ({hon : Protocols.RSOR.Honest 𝒮} → Protocols.RSOR.TailChallen
       kdfS streamS geom hvalid hmactag h16) c)) .back names x.2.2))))
     (tbK nike cipher macS kdfS streamS geom hvalid hmactag h16 Q x).toArray
 
+/-- The path of a draw for the whole backward path is that path: the honest backward relay's
+key is already at its place. -/
+theorem tbHops_mid {names : Role → Name} {A : (Protocols.RSOR.tailPair (fun {hon :
+    Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS
+    kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag
+    h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+    backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS
+    streamS geom hvalid hmactag h16) c)).Adversary} (x : PropStrX nike cipher macS kdfS streamS
+    geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+    Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+    hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun {hon :
+    Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS
+    kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+    h16) c)) .back names (RSOR.Randomness nike geom) A) :
+    drawHops nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun
+        {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom
+        hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)) .back names
+        (tailBackPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher
+        macS kdfS streamS geom hvalid hmactag h16) names) x.2.2 = (RSOR.path nike x.2.2.c.req.back
+        []) := by
+  have hk : (x.2.2.c.back : ℕ) < x.2.2.c.req.back.hops.length := x.2.2.c.back.isLt
+  have hrelw : x.2.2.c.req.back.hops[(x.2.2.c.back : ℕ)]'hk = honAt nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 .back names x.2.2.k.1 x.2.2.keys .back :=
+    x.2.2.c.backRelay
+  have hkeyw : (x.2.2.c.req.back.hops[(x.2.2.c.back : ℕ)]'hk).key = x.2.2.k.1 := by
+    rw [hrelw]
+    rfl
+  exact modify_publicKey_self (RSOR.path nike x.2.2.c.req.back []) (x.2.2.c.back : ℕ)
+    (Util.Bytes.ofVector (nike.encodePublicKey x.2.2.k.1.1))
+    (lt_of_lt_of_eq hk (RSOR.path_size nike _ _).symm) (by
+      rw [RSOR.path_getElem! nike _ _ _ hk]
+      exact congrArg (fun key : RSOR.Key nike =>
+        Util.Bytes.ofVector (nike.encodePublicKey key.1)) hkeyw)
+
+/-- The path of a draw for the backward path cut at the relay is that path. -/
+theorem tbHops_cut {names : Role → Name} {A : (Protocols.RSOR.tailPair (fun {hon :
+    Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS
+    kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag
+    h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+    backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS
+    streamS geom hvalid hmactag h16) c)).Adversary} (x : PropStrX nike cipher macS kdfS streamS
+    geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+    Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+    hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun {hon :
+    Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS
+    kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+    h16) c)) .back names (RSOR.Randomness nike geom) A) :
+    drawHops nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun
+        {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom
+        hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)) .back names
+        (tailBackPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+        macS kdfS streamS geom hvalid hmactag h16) names) x.2.2 = (RSOR.path nike
+        (x.2.2.c.req.back.take (x.2.2.c.back + 1)) []) := by
+  have hk : (x.2.2.c.back : ℕ) < x.2.2.c.req.back.hops.length := x.2.2.c.back.isLt
+  have hlenc : (x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops.length = (x.2.2.c.back : ℕ) + 1 :=
+    (List.length_take (l := x.2.2.c.req.back.hops)).trans (Nat.min_eq_left (Nat.succ_le_of_lt hk))
+  have hkc : (x.2.2.c.back : ℕ) < (x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops.length :=
+      lt_of_lt_of_eq (Nat.lt_succ_self _) hlenc.symm
+  have hrelw : x.2.2.c.req.back.hops[(x.2.2.c.back : ℕ)]'hk = honAt nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 .back names x.2.2.k.1 x.2.2.keys .back :=
+    x.2.2.c.backRelay
+  have hkeyc : ((x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops[(x.2.2.c.back : ℕ)]'hkc).key =
+      x.2.2.k.1 := by
+    have h1 : (x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops[(x.2.2.c.back : ℕ)]'hkc =
+        x.2.2.c.req.back.hops[(x.2.2.c.back : ℕ)]'hk := List.getElem_take
+    rw [h1, hrelw]
+    rfl
+  exact modify_publicKey_self (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [])
+      (x.2.2.c.back : ℕ)
+    (Util.Bytes.ofVector (nike.encodePublicKey x.2.2.k.1.1))
+    (lt_of_lt_of_eq hkc (RSOR.path_size nike _ _).symm) (by
+      rw [RSOR.path_getElem! nike _ _ _ hkc]
+      exact congrArg (fun key : RSOR.Key nike =>
+        Util.Bytes.ofVector (nike.encodePublicKey key.1)) hkeyc)
+
 set_option maxHeartbeats 4000000 in
 /-- **The hops up to the honest backward relay have the same keys on the whole backward path
 and on the path cut at the relay.** -/
@@ -154,36 +235,10 @@ theorem tbK_front {names : Role → Name} {A : (Protocols.RSOR.tailPair (fun {ho
   have hk : (x.2.2.c.back : ℕ) < x.2.2.c.req.back.hops.length := x.2.2.c.back.isLt
   have hlenc : (x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops.length = (x.2.2.c.back : ℕ) + 1 :=
     (List.length_take (l := x.2.2.c.req.back.hops)).trans (Nat.min_eq_left (Nat.succ_le_of_lt hk))
-  have hkc : (x.2.2.c.back : ℕ) < (x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops.length :=
-      lt_of_lt_of_eq (Nat.lt_succ_self _) hlenc.symm
   have hs0w : (RSOR.path nike x.2.2.c.req.back []).size = x.2.2.c.req.back.hops.length :=
       RSOR.path_size nike _ _
   have hs0c : (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) []).size = (x.2.2.c.back :
       ℕ) + 1 := (RSOR.path_size nike _ _).trans hlenc
-  have hrelw : x.2.2.c.req.back.hops[(x.2.2.c.back : ℕ)]'hk = honAt nike cipher macS kdfS streamS
-      geom hvalid hmactag h16 .back names x.2.2.k.1 x.2.2.keys .back :=
-    x.2.2.c.backRelay
-  have hkeyw : (x.2.2.c.req.back.hops[(x.2.2.c.back : ℕ)]'hk).key = x.2.2.k.1 := by
-    rw [hrelw]
-    rfl
-  have hkeyc : ((x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops[(x.2.2.c.back : ℕ)]'hkc).key =
-      x.2.2.k.1 := by
-    have h1 : (x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops[(x.2.2.c.back : ℕ)]'hkc =
-        x.2.2.c.req.back.hops[(x.2.2.c.back : ℕ)]'hk := List.getElem_take
-    rw [h1, hrelw]
-    rfl
-  have hmodw := modify_publicKey_self (RSOR.path nike x.2.2.c.req.back []) (x.2.2.c.back : ℕ)
-    (Util.Bytes.ofVector (nike.encodePublicKey x.2.2.k.1.1)) (lt_of_lt_of_eq hk hs0w.symm) (by
-      rw [RSOR.path_getElem! nike _ _ _ hk]
-      exact congrArg (fun key : RSOR.Key nike =>
-        Util.Bytes.ofVector (nike.encodePublicKey key.1)) hkeyw)
-  have hmodc := modify_publicKey_self (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1))
-      []) (x.2.2.c.back : ℕ)
-    (Util.Bytes.ofVector (nike.encodePublicKey x.2.2.k.1.1))
-    (lt_of_lt_of_eq (Nat.lt_succ_self _) hs0c.symm) (by
-      rw [RSOR.path_getElem! nike _ _ _ hkc]
-      exact congrArg (fun key : RSOR.Key nike =>
-        Util.Bytes.ofVector (nike.encodePublicKey key.1)) hkeyc)
   have hKw : tbK nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS
       kdfS streamS geom hvalid hmactag h16) x = hopKeysWith nike kdfS (drawKey nike cipher macS
       kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon :
@@ -206,7 +261,7 @@ theorem tbK_front {names : Role → Name} {A : (Protocols.RSOR.tailPair (fun {ho
       kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
       hmactag h16) c)) .back names x) default).1 default) (RSOR.path nike x.2.2.c.req.back []).size
       := by
-    unfold tbK drawKeys drawHops
+    unfold tbK drawKeys
     exact congrArg (fun hp : Array PathHop => hopKeysWith nike kdfS (drawKey nike cipher macS kdfS
         streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest
         𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
@@ -225,7 +280,8 @@ theorem tbK_front {names : Role → Name} {A : (Protocols.RSOR.tailPair (fun {ho
         hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun
         {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
         cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
-        hvalid hmactag h16) c)) .back names x) default).1 default) hp.size) hmodw
+        hvalid hmactag h16) c)) .back names x) default).1 default) hp.size)
+      (tbHops_mid nike cipher macS kdfS streamS geom hvalid hmactag h16 x)
   have hKc : tbK nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS
       kdfS streamS geom hvalid hmactag h16) x = hopKeysWith nike kdfS (drawKey nike cipher macS
       kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon :
@@ -248,7 +304,7 @@ theorem tbK_front {names : Role → Name} {A : (Protocols.RSOR.tailPair (fun {ho
       kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
       hmactag h16) c)) .back names x) default).1 default) (RSOR.path nike (x.2.2.c.req.back.take
       (x.2.2.c.back + 1)) []).size := by
-    unfold tbK drawKeys drawHops
+    unfold tbK drawKeys
     exact congrArg (fun hp : Array PathHop => hopKeysWith nike kdfS (drawKey nike cipher macS kdfS
         streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest
         𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
@@ -267,7 +323,8 @@ theorem tbK_front {names : Role → Name} {A : (Protocols.RSOR.tailPair (fun {ho
         hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun
         {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
         cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
-        hvalid hmactag h16) c)) .back names x) default).1 default) hp.size) hmodc
+        hvalid hmactag h16) c)) .back names x) default).1 default) hp.size)
+      (tbHops_cut nike cipher macS kdfS streamS geom hvalid hmactag h16 x)
   intro i hi
   rw [hKc, hKw]
   exact hopKeysWith_cut nike kdfS _ (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [])
@@ -910,6 +967,569 @@ theorem tailBackView_shift {names : Role → Name} {A : (Protocols.RSOR.tailPair
       Protocols.RSOR.World 𝒮))
     ((congrArg (backOnionOfHdr nike cipher macS kdfS streamS geom (midReq nike cipher macS kdfS
         streamS geom hvalid hmactag h16 x.2.2.c).1 x.2.2.o hbm) hb0).trans (hon _)) hbk
+
+set_option maxHeartbeats 8000000 in
+/-- **The two requests' games from a uniform keystream at the honest backward relay are the
+same run.** On the good draws, the game of the request with the whole backward path, at the
+shifted keystream, is the game of the request with the path cut at the relay, whatever blocks
+the two ciphers answer with: the relay refuses the one header it would answer, and replies to
+nothing under it, the header being that of a hop in the middle of a path or of the end of a
+reply's path. -/
+theorem tailBackRun_shift {names : Role → Name} {A : (Protocols.RSOR.tailPair (fun {hon :
+    Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS
+    kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag
+    h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+    backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS
+    streamS geom hvalid hmactag h16) c)).Adversary} (x : PropStrX nike cipher macS kdfS streamS
+    geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+    Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+    hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun {hon :
+    Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS
+    kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+    h16) c)) .back names (RSOR.Randomness nike geom) A)
+    (U : KEMSphinx.Keystream geom) (u v u' v' : (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength))) (hg : tailBackGood nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 x) :
+    propStrRun nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun
+        {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom
+        hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)) .back names
+        (tailBackPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher
+        macS kdfS streamS geom hvalid hmactag h16) names) A (tailBackMS nike cipher macS kdfS
+        streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag
+        h16))
+        (tailBackPlainS nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher
+            macS kdfS streamS geom hvalid hmactag h16)) (tailBackViewS nike cipher macS kdfS
+            streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid
+            hmactag h16)) x (tailBackShift nike cipher macS kdfS streamS geom hvalid hmactag h16 x
+            U) u v
+      = propStrRun nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair
+          (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld
+          nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS
+          streamS geom hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+          Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)) .back
+          names (tailBackPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike
+          cipher macS kdfS streamS geom hvalid hmactag h16) names) A (tailBackMS nike cipher macS
+          kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+          hmactag h16))
+        (tailBackPlainS nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+            macS kdfS streamS geom hvalid hmactag h16)) (tailBackViewS nike cipher macS kdfS
+            streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+            hmactag h16)) x U u' v' := by
+  obtain ⟨hMS, hV⟩ := tailBackView_shift nike cipher macS kdfS streamS geom hvalid hmactag h16 x U
+      u u' hg
+  obtain ⟨hnnh, hper, hrouting, -⟩ := id hvalid
+  have hk : (x.2.2.c.back : ℕ) < x.2.2.c.req.back.hops.length := x.2.2.c.back.isLt
+  have hlenc : (x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops.length = (x.2.2.c.back : ℕ) + 1 :=
+    (List.length_take (l := x.2.2.c.req.back.hops)).trans (Nat.min_eq_left (Nat.succ_le_of_lt hk))
+  have hkc : (x.2.2.c.back : ℕ) < (x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops.length :=
+      lt_of_lt_of_eq (Nat.lt_succ_self _) hlenc.symm
+  have hszw : (RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2]).size =
+      x.2.2.c.req.back.hops.length := RSOR.path_size nike _ _
+  have hszc : (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply
+      x.2.2.o.2.2.2]).size = (x.2.2.c.back : ℕ) + 1 := (RSOR.path_size nike _ _).trans hlenc
+  have hKPc : (x.2.2.c.back : ℕ) < (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1))
+      [.surbReply x.2.2.o.2.2.2]).size := lt_of_lt_of_eq (Nat.lt_succ_self _) hszc.symm
+  have hUs : (Util.Bytes.ofVector U).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength)
+      := Util.Bytes.size_ofVector _
+  have hnw : (RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2]).size ≤ geom.nrHops :=
+      le_of_eq_of_le hszw x.2.2.c.req.back.length_le
+  have hnc : (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply
+      x.2.2.o.2.2.2]).size ≤ geom.nrHops :=
+    le_of_eq_of_le hszc (le_trans (Nat.succ_le_of_lt hk) x.2.2.c.req.back.length_le)
+  have hfillw : (RSOR.filler nike geom (RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2])
+      x.2.2.o.2.1).size = (geom.nrHops - (RSOR.path nike x.2.2.c.req.back [.surbReply
+      x.2.2.o.2.2.2]).size) * geom.perHopRoutingInfoLength :=
+    filler_size nike geom hrouting _ _
+  have hfillc : (RSOR.filler nike geom (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1))
+      [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1).size = (geom.nrHops - (RSOR.path nike
+      (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]).size) *
+      geom.perHopRoutingInfoLength :=
+    filler_size nike geom hrouting _ _
+  have hksA : ∀ k, ((Function.update (tbKs nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ)
+      (Util.Bytes.ofVector (tailBackShift nike cipher macS kdfS streamS geom hvalid hmactag h16 x
+      U))) k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength) := fun k => by
+    by_cases hkk : k = (x.2.2.c.back : ℕ)
+    · rw [hkk, Function.update_self]
+      exact Util.Bytes.size_ofVector _
+    · rw [Function.update_of_ne hkk]
+      exact streamS.keystream_size _ _ _
+  have hksB : ∀ k, ((Function.update (tbKs nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ)
+      (Util.Bytes.ofVector U)) k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength) :=
+      fun k => by
+    by_cases hkk : k = (x.2.2.c.back : ℕ)
+    · rw [hkk, Function.update_self]
+      exact hUs
+    · rw [Function.update_of_ne hkk]
+      exact streamS.keystream_size _ _ _
+  have hTAG : (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+      hmactag h16) x U))).size = macLength := (Util.Bytes.size_ofVector _).trans hmactag
+  have htgA : ∀ m y, ((Function.update (tbTg nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ) fun _ =>
+      (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS
+      streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+      h16) x U)))) m y).size = macLength := fun m y => by
+    by_cases hkk : m = (x.2.2.c.back : ℕ)
+    · rw [hkk, Function.update_self]
+      exact hTAG
+    · rw [Function.update_of_ne hkk]
+      exact (Util.Bytes.size_ofVector _).trans hmactag
+  have htgB : ∀ m y, ((Function.update (tbTg nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ) fun _ =>
+      (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS
+      streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+      h16) x U)))) m y).size = macLength := fun m y => by
+    by_cases hkk : m = (x.2.2.c.back : ℕ)
+    · rw [hkk, Function.update_self]
+      exact hTAG
+    · rw [Function.update_of_ne hkk]
+      exact (Util.Bytes.size_ofVector _).trans hmactag
+  have hgew : ∀ k, ((tbGe nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher
+      macS kdfS streamS geom hvalid hmactag h16) x) k).size = nike.publicKeySize :=
+    fun k => (blindElem_size nike _ _ k).trans (Util.Bytes.size_ofVector _)
+  have hgec : ∀ k, ((tbGe nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+      macS kdfS streamS geom hvalid hmactag h16) x) k).size = nike.publicKeySize :=
+    fun k => (blindElem_size nike _ _ k).trans (Util.Bytes.size_ofVector _)
+  have hB1c : pathBuilds geom (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1))
+      [.surbReply x.2.2.o.2.2.2]) 1 := nikeHdrTrace_isSome_of_le geom _ _ _ _ (RSOR.path nike
+      (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]) 1 (x.2.2.c.back : ℕ)
+      (by
+    rw [show 1 + (x.2.2.c.back : ℕ) = (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1))
+        [.surbReply x.2.2.o.2.2.2]).size from (Nat.add_comm 1 _).trans hszc.symm]
+    exact hg.2)
+  obtain ⟨FR, hFR⟩ := pathBuilds_fragment geom (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back
+      + 1)) [.surbReply x.2.2.o.2.2.2]) hB1c
+  rw [show (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply
+      x.2.2.o.2.2.2]).size - 1 = (x.2.2.c.back : ℕ) from (congrArg (· - 1) hszc).trans
+      (Nat.add_sub_cancel _ _)] at hFR
+  have hMsz : (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+      macS kdfS streamS geom hvalid hmactag h16) x U).size = (2 + nike.publicKeySize +
+      geom.routingInfoLength) := by
+    rw [tailBackMS_cut]
+    exact hdrMsg_size_last nike geom (Function.update (tbKs nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x)
+        (x.2.2.c.back : ℕ) (Util.Bytes.ofVector U)) (tbTg nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (tbGe nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
+        hvalid hmactag h16) x) (RSOR.filler nike geom (RSOR.path nike (x.2.2.c.req.back.take
+        (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1) (RSOR.path nike
+        (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]) (x.2.2.c.back : ℕ)
+        hszc.symm hnnh (by omega)
+      hrouting hnc hfillc hksB (hgec (x.2.2.c.back : ℕ)) FR hFR
+  have hcut : Util.Bytes.ofVector (Util.Bytes.toVecN (2 + nike.publicKeySize +
+      geom.routingInfoLength) (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U)) = (tailBackMS nike
+      cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
+      hvalid hmactag h16) x U) :=
+    Util.Bytes.ofVector_toVecN _ hMsz
+  have hTagIndep : hdrMsg geom (Function.update (tbKs nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back :
+      ℕ) (Util.Bytes.ofVector U)) (Function.update (tbTg nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back :
+      ℕ) fun _ => (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+      hmactag h16) x U)))) (tbGe nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike
+      cipher macS kdfS streamS geom hvalid hmactag h16) x) (RSOR.filler nike geom (RSOR.path nike
+      (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1)
+      (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2])
+      (x.2.2.c.back : ℕ) = (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U) := by
+    rw [tailBackMS_cut]
+    exact hdrMsg_update_tag geom (Function.update (tbKs nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back
+        : ℕ) (Util.Bytes.ofVector U)) (tbTg nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (tbGe nike cipher macS
+        kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+        hmactag h16) x) (RSOR.filler nike geom (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back
+        + 1)) [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1) (RSOR.path nike (x.2.2.c.req.back.take
+        (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]) (x.2.2.c.back : ℕ) hKPc _
+  have hLCval : (layerHdr geom (Function.update (tbKs nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back :
+      ℕ) (Util.Bytes.ofVector U)) (Function.update (tbTg nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back :
+      ℕ) fun _ => (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+      hmactag h16) x U)))) (tbGe nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike
+      cipher macS kdfS streamS geom hvalid hmactag h16) x) (RSOR.filler nike geom (RSOR.path nike
+      (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1)
+      (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2])
+      (x.2.2.c.back : ℕ)) = (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U) ++ (Util.Bytes.ofVector
+      (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U))) := by
+    unfold layerHdr
+    rw [Function.update_self, hTagIndep]
+  have hcmdC : (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply
+      x.2.2.o.2.2.2])[(x.2.2.c.back : ℕ)]!.commands = [RoutingCommand.surbReply x.2.2.o.2.2.2] := by
+    rw [RSOR.path_getElem! nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) _ (x.2.2.c.back : ℕ) hkc]
+    exact ite_eq_left hlenc.symm
+  have hcmd0c : 0 < (x.2.2.c.back : ℕ) → (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1))
+      [.surbReply x.2.2.o.2.2.2])[0]!.commands = [] := fun h0 => by
+    rw [RSOR.path_getElem! nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) _ 0 (lt_of_lt_of_eq
+        (Nat.succ_pos _) hlenc.symm)]
+    exact ite_eq_right (Nat.ne_of_lt (lt_of_lt_of_eq (Nat.succ_lt_succ h0) hlenc.symm))
+  have hsizeC : (layerHdr geom (Function.update (tbKs nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back :
+      ℕ) (Util.Bytes.ofVector U)) (Function.update (tbTg nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back :
+      ℕ) fun _ => (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+      hmactag h16) x U)))) (tbGe nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike
+      cipher macS kdfS streamS geom hvalid hmactag h16) x) (RSOR.filler nike geom (RSOR.path nike
+      (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1)
+      (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2])
+      (x.2.2.c.back : ℕ)).size = geom.headerLength :=
+    layerHdr_size_end nike geom hvalid _ _ _ _ (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back
+        + 1)) [.surbReply x.2.2.o.2.2.2]) (x.2.2.c.back : ℕ) (x.2.2.c.back : ℕ) (Or.inr rfl)
+        hszc.symm hcmd0c hnc
+      hfillc hksB htgB hgec hg.2
+  have hTrc : (nikeHdrTrace geom (Function.update (tbKs nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back :
+      ℕ) (Util.Bytes.ofVector U)) (Function.update (tbTg nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back :
+      ℕ) fun _ => (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+      hmactag h16) x U)))) (tbGe nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike
+      cipher macS kdfS streamS geom hvalid hmactag h16) x) (RSOR.filler nike geom (RSOR.path nike
+      (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1)
+      (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2])
+      (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply
+      x.2.2.o.2.2.2]).size).isSome :=
+    (nikeHdrTrace_isSome geom _ _ _ _ _ _ _ _ (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back
+        + 1)) [.surbReply x.2.2.o.2.2.2]) (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back +
+        1)) [.surbReply x.2.2.o.2.2.2]).size).trans hg.2
+  have rK := backHdrFn_some nike geom (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16
+      x.2.2.c).1 x.2.2.o (Function.update (tbKs nike cipher macS kdfS streamS geom hvalid hmactag
+      h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ)
+      (Util.Bytes.ofVector U)) (Function.update (tbTg nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back :
+      ℕ) fun _ => (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+      hmactag h16) x U)))) (tbGe nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike
+      cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ) hTrc
+  have hH : Util.Bytes.toVecN geom.headerLength ((tailBackMS nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U) ++
+      (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS
+      streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+      h16) x U))))
+      = backHdrFn nike geom (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16
+          x.2.2.c).1 x.2.2.o (Function.update (tbKs nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x)
+          (x.2.2.c.back : ℕ) (Util.Bytes.ofVector U)) (Function.update (tbTg nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+          h16) x) (x.2.2.c.back : ℕ) fun _ => (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector
+          x.1) (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike
+          cipher macS kdfS streamS geom hvalid hmactag h16) x U)))) (tbGe nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+          h16) x) (x.2.2.c.back : ℕ) :=
+    (congrArg (Util.Bytes.toVecN geom.headerLength) hLCval.symm).trans rK.symm
+  have hLsh := (tb_hdr_shift nike cipher macS kdfS streamS geom hvalid hmactag h16 x U hg
+      (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS
+      streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+      h16) x U))) hTAG).2 (x.2.2.c.back : ℕ) (le_refl _)
+  have hL0 : 0 < geom.payloadTagLength + geom.forwardPayloadLength :=
+    lt_of_lt_of_le (by decide) h16
+  have hEl : drawElem nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+      Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun {hon :
+      Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+      hmactag h16) c)) .back names (tailBackPlace nike cipher macS kdfS streamS geom hvalid hmactag
+      h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) names) x.2.2
+      = drawElem nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair
+          (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld
+          nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS
+          streamS geom hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+          Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)) .back
+          names (tailBackPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike
+          cipher macS kdfS streamS geom hvalid hmactag h16) names) x.2.2 :=
+    congrArg (fun ks : List HopKeys => groupElem nike (drawKey nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun {hon :
+        Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+        hmactag h16) c)) .back names x.2.2) ks.toArray (x.2.2.c.back : ℕ))
+      ((congrArg (fun hp : Array PathHop => RSOR.hopKeys nike kdfS (drawKey nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon :
+          Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher
+          macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom
+          hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+          Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)) .back
+          names x.2.2) hp (x.2.2.c.back : ℕ))
+          (tbHops_mid nike cipher macS kdfS streamS geom hvalid hmactag h16 x)).trans
+        ((hopKeys_congr_pub nike kdfS (drawKey nike cipher macS kdfS streamS geom hvalid hmactag
+            h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)
+            (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+            backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+            macS kdfS streamS geom hvalid hmactag h16) c)) .back names x.2.2) (RSOR.path nike
+            x.2.2.c.req.back []) (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [])
+            (x.2.2.c.back : ℕ) fun i hi => by
+            have hiw : i < x.2.2.c.req.back.hops.length := lt_trans hi hk
+            have hic : i < (x.2.2.c.req.back.take (x.2.2.c.back + 1)).hops.length := lt_of_lt_of_eq
+                (Nat.lt_succ_of_lt hi) hlenc.symm
+            rw [RSOR.path_getElem! nike x.2.2.c.req.back [] i hiw, RSOR.path_getElem! nike
+                (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [] i hic]
+            exact congrArg (fun h : Protocols.RSOR.Hop Name (RSOR.Key nike) =>
+              Util.Bytes.ofVector (nike.encodePublicKey h.key.1))
+              (List.getElem_take (xs := x.2.2.c.req.back.hops)).symm).trans
+          (congrArg (fun hp : Array PathHop => RSOR.hopKeys nike kdfS (drawKey nike cipher macS
+              kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon :
+              Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
+              cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS
+              streamS geom hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+              Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+              hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c))
+              .back names x.2.2) hp (x.2.2.c.back : ℕ))
+            (tbHops_cut nike cipher macS kdfS streamS geom hvalid hmactag h16 x)).symm))
+  unfold propStrRun propStrTag
+  rw [hMS, hV, hcut, hEl]
+  refine congrArg (fun (impl : QueryImpl (Protocols.RSOR.oracleSpec 𝒮)
+      (StateT (Protocols.RSOR.Log 𝒮) ProbComp)) => (simulateQ impl
+    (A.guess x.2.2.st (tailBackViewS nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq
+        nike cipher macS kdfS streamS geom hvalid hmactag h16) x U u').onion)).run' x.2.2.log) ?_
+  refine withDec_eq_of_patch Role.back _ _ _ _ _ _ _ _ _ _ _ (fun o ho => ?_)
+    (fun msg o ho => ?_)
+  · have hc : Role.back = Role.back
+        ∧ o.1 = backHdrFn nike geom (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16
+            x.2.2.c).1 x.2.2.o (Function.update (tbKs nike cipher macS kdfS streamS geom hvalid
+            hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x)
+            (x.2.2.c.back : ℕ) (Util.Bytes.ofVector U)) (Function.update (tbTg nike cipher macS
+            kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+            hmactag h16) x) (x.2.2.c.back : ℕ) fun _ => (Util.Bytes.ofVector (macS.mac
+            (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag
+            h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U)))) (tbGe nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ) := ⟨rfl, ho.trans hH⟩
+    rw [tailBackViewS_cut]
+    unfold tbWorld
+    dsimp only
+    exact (ite_pos_inst _ hc).trans (ite_pos_inst _ hc).symm
+  · have hpass : ∀ X, (tailBackViewS nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq
+      nike cipher macS kdfS streamS geom hvalid hmactag h16) x U u').patch.reply Role.back msg o X
+      = X :=
+      fun _ => rfl
+    refine (hpass _).trans (Eq.trans ?_ (hpass _).symm)
+    have hoC : Util.Bytes.ofVector o.1 = (layerHdr geom (Function.update (tbKs nike cipher macS
+        kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+        hmactag h16) x) (x.2.2.c.back : ℕ) (Util.Bytes.ofVector U)) (Function.update (tbTg nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
+        hvalid hmactag h16) x) (x.2.2.c.back : ℕ) fun _ => (Util.Bytes.ofVector (macS.mac
+        (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U)))) (tbGe nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid
+        hmactag h16) x) (RSOR.filler nike geom (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back
+        + 1)) [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1) (RSOR.path nike (x.2.2.c.req.back.take
+        (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2]) (x.2.2.c.back : ℕ)) :=
+      (congrArg Util.Bytes.ofVector (ho.trans
+        (congrArg (Util.Bytes.toVecN geom.headerLength) hLCval.symm))).trans
+        (Util.Bytes.ofVector_toVecN _ hsizeC)
+    have hoM := hoC.trans hLsh.symm
+    have h2 := replyOf_join_reply nike cipher geom (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS
+        nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS
+        geom hvalid hmactag h16) x U)) (Util.Bytes.ofVector U) (restKeys (propPayRest nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon :
+        Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid
+        hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon)
+        => backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS
+        kdfS streamS geom hvalid hmactag h16) c)) .back names (propStrPay nike cipher macS kdfS
+        streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest
+        𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun
+        {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
+        hvalid hmactag h16) c)) .back names x) default).1 default) ((fun y : (Vector UInt8
+        (geom.payloadTagLength + geom.forwardPayloadLength)) => if y = u' then tailBackPlainS nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
+        hvalid hmactag h16) x U else v') o.2) (Function.update (tbKs nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x)
+        (x.2.2.c.back : ℕ) (Util.Bytes.ofVector U)) (Function.update (tbTg nike cipher macS kdfS
+        streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag
+        h16) x) (x.2.2.c.back : ℕ) fun _ => (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector
+        x.1) (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+        macS kdfS streamS geom hvalid hmactag h16) x U)))) (tbGe nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x)
+        (RSOR.filler nike geom (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1))
+        [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1)
+      (RSOR.path nike (x.2.2.c.req.back.take (x.2.2.c.back + 1)) [.surbReply x.2.2.o.2.2.2])
+          (x.2.2.c.back : ℕ) o hszc.symm hnnh (by omega) hrouting hnc hfillc hksB htgB (hgec
+          (x.2.2.c.back : ℕ)) FR hFR
+      x.2.2.o.2.2.2 hcmdC (by rw [Function.update_self]) (by rw [Function.update_self]) hoC msg
+    have h1 : replyOf cipher geom msg (procD nike (Primitives.MAC.MAC.const (macS.mac
+        (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U)))
+        (constStream (Util.Bytes.ofVector (tailBackShift nike cipher macS kdfS streamS geom hvalid
+            hmactag h16 x U))) geom (fun _ => .ok (restKeys (propPayRest nike cipher macS kdfS
+            streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon :
+            Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c))
+            .back names (propStrPay nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)
+            (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+            backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+            macS kdfS streamS geom hvalid hmactag h16) c)) .back names x) default).1 default)) (fun
+            _ _ => ((fun y : (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)) =>
+            if y = u then tailBackPlainS nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x (tailBackShift nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 x U) else v) o.2)) (join o)) = none :=
+            by
+      by_cases hmid : (x.2.2.c.back : ℕ) + 1 < x.2.2.c.req.back.hops.length
+      · have hKj : (tbK nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher
+          macS kdfS streamS geom hvalid hmactag h16) x).toArray[(x.2.2.c.back : ℕ)]! = (restKeys
+          (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+          Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun {hon :
+          Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher
+          macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
+          hvalid hmactag h16) c)) .back names (propStrPay nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+          Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun {hon :
+          Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher
+          macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
+          hvalid hmactag h16) c)) .back names x) default).1 default) := by
+          unfold tbK drawKeys
+          exact toArray_getElem!_of_getElem? _ _ _ (hopKeysWith_getElem nike kdfS _ _ _ _ _
+            (tailBackPos_lt nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike
+                cipher macS kdfS streamS geom hvalid hmactag h16) x.2.2))
+        have hblind : nikeBlind nike ((tbGe nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ))
+            (restKeys (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)
+            (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+            backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+            macS kdfS streamS geom hvalid hmactag h16) c)) .back names (propStrPay nike cipher macS
+            kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon :
+            Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c))
+            .back names x) default).1 default).blindingFactor = (tbGe nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16)
+            x) ((x.2.2.c.back : ℕ) + 1) := by
+          rw [← hKj]
+          rfl
+        exact replyOf_layerHdr nike geom cipher msg (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS
+            nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS
+            streamS geom hvalid hmactag h16) x U)) (Util.Bytes.ofVector (tailBackShift nike cipher
+            macS kdfS streamS geom hvalid hmactag h16 x U)) (restKeys (propPayRest nike cipher macS
+            kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon :
+            Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c))
+            .back names (propStrPay nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)
+            (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+            backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+            macS kdfS streamS geom hvalid hmactag h16) c)) .back names x) default).1 default) ((fun
+            y : (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)) => if y = u then
+            tailBackPlainS nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike
+            cipher macS kdfS streamS geom hvalid hmactag h16) x (tailBackShift nike cipher macS
+            kdfS streamS geom hvalid hmactag h16 x U) else v) o.2) (Function.update (tbKs nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ) (Util.Bytes.ofVector (tailBackShift nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 x U))) (Function.update (tbTg nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ) fun _ => (Util.Bytes.ofVector (macS.mac
+            (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag
+            h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U)))) (tbGe nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) x)
+          (RSOR.filler nike geom (RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2])
+              x.2.2.o.2.1) (RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2])
+              (x.2.2.c.back : ℕ) o (lt_of_lt_of_eq hmid hszw.symm) hnnh (by omega) hrouting hnw
+              hfillw
+          hksA htgA (hgew (x.2.2.c.back : ℕ)) (by
+            rw [RSOR.path_getElem! nike x.2.2.c.req.back _ (x.2.2.c.back : ℕ) hk]
+            exact ite_eq_right (Nat.ne_of_lt hmid))
+          (nikeHdrTrace_isSome_of_le geom _ _ _ _ (RSOR.path nike x.2.2.c.req.back [.surbReply
+              x.2.2.o.2.2.2]) ((RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2]).size -
+              (x.2.2.c.back : ℕ)) (x.2.2.c.back : ℕ) (by
+            rw [show (RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2]).size -
+                (x.2.2.c.back : ℕ) + (x.2.2.c.back : ℕ) = (RSOR.path nike x.2.2.c.req.back
+                [.surbReply x.2.2.o.2.2.2]).size from
+              Nat.sub_add_cancel (le_of_lt (lt_of_lt_of_eq hk hszw.symm))]
+            exact (nikeHdrTrace_isSome geom _ _ _ _ _ _ _ _ (RSOR.path nike x.2.2.c.req.back
+                [.surbReply x.2.2.o.2.2.2]) (RSOR.path nike x.2.2.c.req.back [.surbReply
+                x.2.2.o.2.2.2]).size).trans hg.1))
+          (by rw [Function.update_self]) (by rw [Function.update_self]) hblind hoM hL0
+      · have hlast : (x.2.2.c.back : ℕ) + 1 = x.2.2.c.req.back.hops.length :=
+          Nat.le_antisymm (Nat.succ_le_of_lt hk) (Nat.le_of_not_lt hmid)
+        have hB1w : pathBuilds geom (RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2]) 1
+            :=
+          nikeHdrTrace_isSome_of_le geom _ _ _ _ (RSOR.path nike x.2.2.c.req.back [.surbReply
+              x.2.2.o.2.2.2]) 1 (x.2.2.c.back : ℕ) (by
+            rw [show 1 + (x.2.2.c.back : ℕ) = (RSOR.path nike x.2.2.c.req.back [.surbReply
+                x.2.2.o.2.2.2]).size from (Nat.add_comm 1 _).trans (hlast.trans hszw.symm)]
+            exact hg.1)
+        obtain ⟨FW, hFW⟩ := pathBuilds_fragment geom (RSOR.path nike x.2.2.c.req.back [.surbReply
+            x.2.2.o.2.2.2]) hB1w
+        rw [show (RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2]).size - 1 =
+            (x.2.2.c.back : ℕ) from
+          (congrArg (· - 1) (hszw.trans hlast.symm)).trans (Nat.add_sub_cancel _ _)] at hFW
+        exact replyOf_join_reply nike cipher geom (macS.mac (Util.Bytes.ofVector x.1) (tailBackMS
+            nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS
+            streamS geom hvalid hmactag h16) x U)) (Util.Bytes.ofVector (tailBackShift nike cipher
+            macS kdfS streamS geom hvalid hmactag h16 x U)) (restKeys (propPayRest nike cipher macS
+            kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon :
+            Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c))
+            .back names (propStrPay nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)
+            (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+            backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+            macS kdfS streamS geom hvalid hmactag h16) c)) .back names x) default).1 default) ((fun
+            y : (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)) => if y = u then
+            tailBackPlainS nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike
+            cipher macS kdfS streamS geom hvalid hmactag h16) x (tailBackShift nike cipher macS
+            kdfS streamS geom hvalid hmactag h16 x U) else v) o.2) (Function.update (tbKs nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ) (Util.Bytes.ofVector (tailBackShift nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 x U))) (Function.update (tbTg nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) x) (x.2.2.c.back : ℕ) fun _ => (Util.Bytes.ofVector (macS.mac
+            (Util.Bytes.ofVector x.1) (tailBackMS nike cipher macS kdfS streamS geom hvalid hmactag
+            h16 (cutReq nike cipher macS kdfS streamS geom hvalid hmactag h16) x U)))) (tbGe nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS
+            geom hvalid hmactag h16) x) (RSOR.filler nike geom (RSOR.path nike x.2.2.c.req.back
+            [.surbReply x.2.2.o.2.2.2]) x.2.2.o.2.1)
+          (RSOR.path nike x.2.2.c.req.back [.surbReply x.2.2.o.2.2.2]) (x.2.2.c.back : ℕ) o
+              (hlast.trans hszw.symm) hnnh (by omega) hrouting hnw hfillw hksA htgA
+          (hgew (x.2.2.c.back : ℕ)) FW hFW x.2.2.o.2.2.2 (by
+            rw [RSOR.path_getElem! nike x.2.2.c.req.back _ (x.2.2.c.back : ℕ) hk]
+            exact ite_eq_left hlast)
+          (by rw [Function.update_self]) (by rw [Function.update_self]) hoM msg
+    exact h1.trans h2.symm
 
 end Final
 
