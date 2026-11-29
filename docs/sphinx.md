@@ -173,7 +173,8 @@ layer cannot be built, plus one in the number of payload tags (`prEvent_not_fina
 from `prEvent_zeroPrefix`).
 
 Not proved yet: those two. For NIKE Sphinx, TLU→ is proved down to its terms
-(`NIKESphinx.forwardUnlinkable_le`, see the NIKE Sphinx section); SLU← and STI↔ are not. SLU←
+(`NIKESphinx.forwardUnlinkable_le`, see the NIKE Sphinx section), SLU← down to the comparison
+at the honest sender (`NIKESphinx.backwardUnlinkable_le_sender`), and STI↔ is not started. SLU←
 and STI↔ for KEM Sphinx are below, each with its own explicit events.
 
 ### SLU← (in progress)
@@ -473,8 +474,9 @@ From the RSOR paper (Scherer, Weis, Strufe), RSOR-Correctness is proved: NIKE Sp
 of `Protocols.RSOR.Scheme` (`NIKESphinxRSOR.scheme`). TLU→ is proved down to its terms
 (`forwardUnlinkable_le` in `NIKESphinxTLUFinal.lean`): advantage terms on the primitives and on
 two games stated for the NIKE (`keyGame`, `blindGame`), and explicit events on the draws. The
-events are not bounded, and neither game is reduced to a standard assumption. SLU← and STI↔
-are not proved yet.
+events are not bounded, and neither game is reduced to a standard assumption. SLU← is proved
+down to the comparison at the honest sender (`backwardUnlinkable_le_sender` in
+`NIKESphinxSLUExit.lean`, described at the end of this section). STI↔ is not started.
 
 The KEM Sphinx proofs do not carry over. There each hop has its own seed, and a proof replaces
 one hop's keys in a game around that hop's ciphertext. NIKE Sphinx has one secret per path,
@@ -1226,8 +1228,15 @@ that plays world 1 at the exit is that hybrid (`back0E_mid`), so the three steps
 onion built like a reply layer, differ by at most the exit's terms, the fresh start's
 (`dropAdvantage` and the chance that the reply's header does not build from the relay's layer
 on), and the backward path's two event chances. This is the distance
-`backwardUnlinkable_le_split` leaves; it is not yet put into that statement, and the
-comparison at the honest sender (the first term there) is not started for NIKE Sphinx. The split of the draws and the comparison itself are
+`backwardUnlinkable_le_split` leaves, and it is put into that statement:
+**`backwardUnlinkable_le_sender`**, SLU← for NIKE Sphinx down to the comparison at the honest
+sender. Its terms are the advantage in telling the fresh forward onion from the onion built
+like a reply layer in world 1 (`swapPair`), each world's chain (key game, forgery, payload
+cipher, keystream generator, and the draws those steps do not cover), the advantage against
+one encryption at the exit, the advantage in `dropGame`, and the event chances above. What
+this does not give: the `swapPair` term is not bounded (the comparison at the honest sender is
+not started for NIKE Sphinx), the event chances are not bounded, and `keyGame` and `dropGame`
+are games on our NIKE and KDF, not reduced to a Diffie-Hellman assumption. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
