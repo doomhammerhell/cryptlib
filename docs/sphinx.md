@@ -174,8 +174,9 @@ from `prEvent_zeroPrefix`).
 
 Not proved yet: those two. For NIKE Sphinx, TLU→ is proved down to its terms
 (`NIKESphinx.forwardUnlinkable_le`, see the NIKE Sphinx section), SLU← is proved down to its
-terms (`NIKESphinx.backwardUnlinkable_le`), and STI↔ is split through its middle world only
-(`NIKESphinx.tailIndistinguishable_le_mid`). SLU← and STI↔ for KEM
+terms (`NIKESphinx.backwardUnlinkable_le`), and STI↔ is split through its middle world
+(`NIKESphinx.tailIndistinguishable_le_mid`) with its second half bounded
+(`NIKESphinx.tailSecond_le`). SLU← and STI↔ for KEM
 Sphinx are below, each with its own explicit events.
 
 ### SLU← (in progress)
@@ -477,8 +478,8 @@ of `Protocols.RSOR.Scheme` (`NIKESphinxRSOR.scheme`). TLU→ is proved down to i
 two games stated for the NIKE (`keyGame`, `blindGame`), and explicit events on the draws. The
 events are not bounded, and neither game is reduced to a standard assumption. SLU← is proved
 down to its terms too (`backwardUnlinkable_le` in `NIKESphinxSLUSender.lean`, described at the
-end of this section). STI↔ is split through its middle world, and neither half is bounded
-yet.
+end of this section). STI↔ is split through its middle world; its second half is bounded
+(`tailSecond_le`), its first half is not started.
 
 The KEM Sphinx proofs do not carry over. There each hop has its own seed, and a proof replaces
 one hop's keys in a game around that hop's ciphertext. NIKE Sphinx has one secret per path,
@@ -1385,8 +1386,8 @@ for KEM Sphinx (`tailMidWorld`, `tailMid`: the first layer of an onion over the 
 forward path, with a forward draw of its own, around the payload of the adversary's onion),
 and the property is split through it (`tailIndistinguishable_le_mid`, from the scheme-free
 `tailPair_advantage_le`): the advantage is at most the advantage in telling the middle world
-from world 1 and the advantage in telling world 0 from the middle world. Neither half is
-bounded yet. For the second half the two worlds have one shape (`backWorld`, `backWorldOf`):
+from world 1 and the advantage in telling world 0 from the middle world. The second half is
+bounded, the first is not started. For the second half the two worlds have one shape (`backWorld`, `backWorldOf`):
 the first layer of a request, with the honest backward relay answering nothing to the reply's
 layer at its position. The middle world is that world for the request with the whole backward
 path (`midReq`, `tailMid_evalDistEq`), world 1 for the request with the path cut at the relay
@@ -1438,8 +1439,13 @@ have the same first hop. The run follows too (`tailBackRun_shift`, with `tbHops_
 keystream, is the game of the request with the cut path. The relay refuses the header of the
 reply's layer at its position, and replies to nothing under it: on the whole path it is the
 header of a hop in the middle (`replyOf_layerHdr`) or of the end of a reply's path, on the cut
-path of the end of a reply's path (`replyOf_join_reply`). The draws for this comparison are
-not started. The
+path of the end of a reply's path (`replyOf_join_reply`). The draws are done
+(`tailBack_uniform_le`, with `tailBackFinalDraw`, `tailBackIdeal_mid`, `tailBackIdeal_cut`,
+`evalDistEq_tailBackShift`): the shifted keystream of a uniform keystream is uniform, so the
+two games from a uniform keystream differ by at most the chance of a draw on which a reply
+header does not build. So the second half is bounded: **`tailSecond_le`**. The world in the
+middle and world 1 are told apart with at most the terms of `tailBack_le_stream` for each
+request and that chance. The first half is not started. The
 plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
 of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
