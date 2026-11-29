@@ -144,7 +144,7 @@ theorem lastRelay_exit (procO : Role → Onion geom → Option (Protocols.RSOR.S
         y => if y = u then Util.Bytes.toVecN
         (geom.payloadTagLength + geom.forwardPayloadLength)
         ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray)
-          ++ RSOR.body nike macS kdfS streamS geom q r) else v)
+          ++ RSOR.body nike macS kdfS streamS geom q r) else v) {}
       = Protocols.RSOR.withEnc (S := 𝒮) Role.relay Hv
         (fun (h : Role) (o : Onion geom) => if h = Role.relay ∧ o.1 = Hv then
           (if o.2 = u then some (Protocols.RSOR.Step.deliver q.msg q.receiver) else none)
@@ -262,7 +262,7 @@ theorem backRun0_last {names : Role → Name} {A : (Protocols.RSOR.backwardWith 
               hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backMS0 nike cipher
               macS kdfS streamS geom hvalid hmactag h16 W) x U))) x.2.2.c.req.receiver (fun y => if
               y = u then backPlainS0 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U
-              else v))
+              else v) {})
         (A.guess x.2.2.st (backStrExitW0 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x
             U (Util.Bytes.ofVector u)).onion)).run'
           x.2.2.log := by
@@ -288,7 +288,8 @@ theorem backRun0_last {names : Role → Name} {A : (Protocols.RSOR.backwardWith 
     exact toArray_getElem!_of_getElem? _ _ _
       (hopKeysWith_getElem nike kdfS _ _ _ _ _ (backPos_lt nike cipher macS kdfS streamS geom
           hvalid hmactag h16 W x.2.2))
-  have key := hdrRelay_onion_last nike cipher macS kdfS streamS geom hvalid hmactag h16
+  have key := hdrRelay_onion_last (patch := {}) nike cipher macS kdfS streamS geom hvalid hmactag
+      h16
     (fun h o => if h = Role.sender ∧ o.1 = (RSOR.formBack nike cipher macS kdfS streamS geom
         x.2.2.c.req x.2.2.o.1 x.2.2.c.req.msg ⟨x.2.2.c.req.back.hops.length - 1, Nat.sub_one_lt
         (Nat.ne_of_gt (Nat.zero_lt_of_lt x.2.2.c.pos.isLt))⟩).1 then none else (fun h o => if h =
@@ -458,6 +459,106 @@ theorem backRun0_enc {names : Role → Name} {A : (Protocols.RSOR.backwardWith W
           streamS geom hvalid hmactag h16 W) x U))) x.2.2.c.req x.2.2.o.1 u v hr (Nat.zero_lt_of_lt
           x.2.2.c.pos.isLt) hbody hv]
   rfl
+
+set_option maxHeartbeats 4000000 in
+/-- **World 1 at the exit, played from a uniform keystream, is a game against the last-hop
+relay under world 1's patch**: the relay's reply under the exit's header is replaced by the
+onion sent on, and the sender refuses the header that goes with it. This holds when the
+forward path's header builds. -/
+theorem backRun1_last {names : Role → Name} {A : (Protocols.RSOR.backwardWith W).Adversary}
+    (x : (PropStrX nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names (RSOR.Randomness nike geom × W.X) A)) (U :
+        KEMSphinx.Keystream geom) (u v : (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength))) (hp : x.2.2.c.pos.val = 0)
+    (hT : pathBuilds geom (RSOR.path nike x.2.2.c.req.fwd [.recipient x.2.2.c.req.receiver]) 1) :
+    propStrRun nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+        W) .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names) A
+        (backMS1 nike cipher macS kdfS streamS geom hvalid hmactag h16 W) (backPlainS1 nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 W) (backViewS1 nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 W) x U u v
+      = (simulateQ (lastRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun h o => if
+          h = Role.relay then stepOf geom (noneAns nike cipher macS kdfS streamS geom x.2.2.k.2
+          (drawElem nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS
+          geom hvalid hmactag h16 W names) x.2.2) (join o)) else RSOR.proc nike cipher macS kdfS
+          streamS geom (x.2.2.keys h).2 o) (fun h msg o => if h = Role.relay then replyOf cipher
+          geom msg (noneAns nike cipher macS kdfS streamS geom x.2.2.k.2 (drawElem nike cipher macS
+          kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names
+          (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names) x.2.2) (join
+          o)) else RSOR.reply nike cipher macS kdfS streamS geom (x.2.2.keys h).2 msg o)
+          (Util.Bytes.toVecN _ (Util.Bytes.ofVector (Util.Bytes.toVecN (2 + nike.publicKeySize +
+          geom.routingInfoLength) (backMS1 nike cipher macS kdfS streamS geom hvalid hmactag h16 W
+          x U)) ++ Util.Bytes.ofVector (propStrTag nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backMS1 nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 W) x U))) x.2.2.c.req.receiver (fun y => if y = u then
+          backPlainS1 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U else v)
+          (backStrExitW1 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U
+          (Util.Bytes.ofVector u)).patch)
+        (A.guess x.2.2.st (backStrExitW1 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x
+            U (Util.Bytes.ofVector u)).onion)).run' x.2.2.log := by
+  have hJ := backPos_exit nike cipher macS kdfS streamS geom hvalid hmactag h16 W x.2.2 hp
+  have hfl : 0 < x.2.2.c.req.fwd.hops.length := List.length_pos_iff.2 x.2.2.c.req.fwd_ne
+  have hj : (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W names) x.2.2) + 1 = x.2.2.c.req.fwd.hops.length := by
+    rw [hJ]
+    omega
+  have hKj : (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag
+      h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default)
+      default).toArray[(drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W names) x.2.2)]! = (restKeys (propPayRest nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x)
+      default).1 default) := by
+    unfold drawKeys
+    exact toArray_getElem!_of_getElem? _ _ _
+      (hopKeysWith_getElem nike kdfS _ _ _ _ _ (backPos_lt nike cipher macS kdfS streamS geom
+          hvalid hmactag h16 W x.2.2))
+  have key := hdrRelay_onion_last (patch := (backStrExitW1 nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W x U (Util.Bytes.ofVector u)).patch) nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 (fun h o => if h = Role.relay then stepOf geom (noneAns nike cipher macS
+      kdfS streamS geom x.2.2.k.2 (drawElem nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W names) x.2.2) (join o)) else RSOR.proc nike cipher macS kdfS streamS
+      geom (x.2.2.keys h).2 o) (fun h msg o => if h = Role.relay then replyOf cipher geom msg
+      (noneAns nike cipher macS kdfS streamS geom x.2.2.k.2 (drawElem nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 W names) x.2.2) (join o)) else RSOR.reply nike
+      cipher macS kdfS streamS geom (x.2.2.keys h).2 msg o) x.2.2.c.req
+    x.2.2.o.1 (groupElem nike (drawKey nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names x.2.2) (drawKeys nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS
+        streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay
+        nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W)
+        .relay names x) default) default).toArray 0) (drawKeys nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS
+        kdfS streamS geom hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay
+        names x) default) default) (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 W names) x.2.2) (Util.Bytes.ofVector U) (propStrTag nike cipher macS
+        kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backMS1
+        nike cipher macS kdfS streamS geom hvalid hmactag h16 W) x U) (fun y => if y = u then
+        backPlainS1 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U else v) hj
+    (Util.Bytes.size_ofVector _) (Util.Bytes.size_ofVector _) hT
+  rw [← backMS1_exit nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U hp, hKj] at key
+  rw [propStrRun_eq_hdrRelay nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) names (backPlace nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 W names) A _ _ _ x U u v, backViewS1_exit nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W x U u hp]
+  have cong : ∀ (impl impl' : QueryImpl (Protocols.RSOR.oracleSpec 𝒮)
+      (StateT (Protocols.RSOR.Log 𝒮) ProbComp))
+      (oa : OracleComp (Protocols.RSOR.oracleSpec 𝒮) Bool) (log : Protocols.RSOR.Log 𝒮),
+      impl = impl' → (simulateQ impl oa).run' log = (simulateQ impl' oa).run' log := by
+    rintro _ _ _ _ rfl
+    rfl
+  exact cong _ _ _ _ key
 
 end Final
 

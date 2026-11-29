@@ -61,25 +61,27 @@ theorem replyOf_tag (m : Msg geom) (pl : ByteArray) (h1 h2 : Vector UInt8 32)
   rfl
 
 /-- The honest relays, the relay answering the header `Hv` as the last hop for the recipient
-`rc`, with its block decrypted by `D`. -/
+`rc`, with its block decrypted by `D`, under the patch `patch`. -/
 def lastRelay (procO : Role → Onion geom → Option (Protocols.RSOR.Scheme.Step 𝒮))
     (replyO : Role → Msg geom → Onion geom → Option (Name × Onion geom))
     (Hv : Protocols.RSOR.Scheme.Header 𝒮) (rc : Name) (D : Vector UInt8 (geom.payloadTagLength +
         geom.forwardPayloadLength) → Vector UInt8 (geom.payloadTagLength +
-        geom.forwardPayloadLength)) :
+        geom.forwardPayloadLength))
+    (patch : Protocols.RSOR.Patch 𝒮) :
     QueryImpl (Protocols.RSOR.oracleSpec 𝒮) (StateT (Protocols.RSOR.Log 𝒮) ProbComp) :=
   Protocols.RSOR.oracle (S := 𝒮) (m := ProbComp)
     (fun h o => pure (if h = Role.relay ∧ o.1 = Hv then stepOf geom (lastRes geom rc (D o.2))
       else procO h o))
     (fun h m o => pure (if h = Role.relay ∧ o.1 = Hv then
         replyOf cipher geom m (lastRes geom rc (D o.2))
-      else replyO h m o)) {}
+      else replyO h m o)) patch
 
 set_option maxHeartbeats 2000000 in
 /-- **A relay that answers the last layer of a path, in closed form.** From that layer's tag
 and keystream it does what `lastRes` says: its blinding factor and its other keys are not
 read. -/
 theorem hdrRelay_eq_lastRelay
+    {patch : Protocols.RSOR.Patch 𝒮}
     (procO : Role → Onion geom → Option (Protocols.RSOR.Scheme.Step 𝒮))
     (replyO : Role → Msg geom → Onion geom → Option (Name × Onion geom)) {n : ℕ}
     (T : Vector UInt8 n) (U : ByteArray) (t : HopKeys) (Hv : Vector UInt8 geom.headerLength)
@@ -95,8 +97,9 @@ theorem hdrRelay_eq_lastRelay
     (hcmd : path[i]!.commands = [RoutingCommand.recipient rc])
     (hksi : ks i = U) (htagi : tag i (hdrMsg geom ks tag ge filler path i) = Util.Bytes.ofVector T)
     (hHv : Util.Bytes.ofVector Hv = layerHdr geom ks tag ge filler path i) :
-    hdrRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 procO replyO T U t Hv D {} =
-        lastRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 procO replyO Hv rc D := by
+    hdrRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 procO replyO T U t Hv D patch =
+        lastRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 procO replyO Hv rc D
+          patch := by
   obtain ⟨hnnh, hper, hrouting, -⟩ := id hvalid
   have hproc := fun (o : Onion geom) (ho : o.1 = Hv) =>
     procD_join_last nike geom T U t (D o.2) ks tag ge filler path i o hi hnnh (by omega) hrouting
@@ -109,7 +112,7 @@ theorem hdrRelay_eq_lastRelay
         intro hcon
         cases hcon)
       (by rw [hcmd]; rfl) (by rw [hcmd]; rfl) hksi htagi (by rw [ho]; exact hHv) (by omega)
-  refine congrArg₂ (fun p r => Protocols.RSOR.oracle (S := 𝒮) (m := ProbComp) p r {})
+  refine congrArg₂ (fun p r => Protocols.RSOR.oracle (S := 𝒮) (m := ProbComp) p r patch)
     (funext fun h => funext fun o => congrArg pure ?_)
     (funext fun h => funext fun m => funext fun o => congrArg pure ?_)
   · by_cases hc : h = Role.relay ∧ o.1 = Hv
@@ -170,7 +173,7 @@ theorem hdrRelay_patchWith_last {pk : RSOR.Key nike}
     hdrRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 procO replyO T U t mine.1 D₁
         (c.patchWith next r mine)
       = lastRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 procO replyO mine.1
-          c.req.receiver D₀ := by
+          c.req.receiver D₀ {} := by
   refine Protocols.RSOR.oracle_pure_patch (S := 𝒮) _ _ _ _ _ (fun h o => ?_) (fun h m o => ?_)
   · unfold Protocols.RSOR.ForwardChallenge.patchWith
     dsimp only
@@ -350,7 +353,8 @@ set_option maxHeartbeats 2000000 in
 /-- **World 0's relay on the last layer of an onion.** The relay at the last hop `j` of `q`'s
 forward path holds the tag `T` and the keystream `U` of its layer. Under that layer's header it
 is the last-hop relay for `q`'s recipient. -/
-theorem hdrRelay_onion_last (procO : Role → Onion geom → Option (Protocols.RSOR.Scheme.Step 𝒮))
+theorem hdrRelay_onion_last {patch : Protocols.RSOR.Patch 𝒮}
+    (procO : Role → Onion geom → Option (Protocols.RSOR.Scheme.Step 𝒮))
     (replyO : Role → Msg geom → Onion geom → Option (Name × Onion geom))
     (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom) (a : ByteArray)
     (K : List HopKeys) (j : ℕ) (U : ByteArray) (T : Vector UInt8 macS.tagSize)
@@ -362,11 +366,11 @@ theorem hdrRelay_onion_last (procO : Role → Onion geom → Option (Protocols.R
     hdrRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 procO replyO T U (K.toArray[j]!)
         (Util.Bytes.toVecN _ (Util.Bytes.ofVector (Util.Bytes.toVecN (2 + nike.publicKeySize +
         geom.routingInfoLength) (onionMsgStream nike macS streamS geom q r a K j U)) ++
-        Util.Bytes.ofVector T)) D {}
+        Util.Bytes.ofVector T)) D patch
       = lastRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 procO replyO
           (Util.Bytes.toVecN _ (Util.Bytes.ofVector (Util.Bytes.toVecN (2 + nike.publicKeySize +
           geom.routingInfoLength) (onionMsgStream nike macS streamS geom q r a K j U)) ++
-          Util.Bytes.ofVector T)) q.receiver D := by
+          Util.Bytes.ofVector T)) q.receiver D patch := by
   obtain ⟨hnnh, hper, hrouting, hhdr, -⟩ := id hvalid
   have had : adLength = 2 := rfl
   have hsz := RSOR.path_size nike q.fwd [.recipient q.receiver]
@@ -456,7 +460,8 @@ theorem strRun_fwd0_last (names : Role → Name)
           x.2.2.c.req.receiver (fun y => if y = u then (forwardPay nike cipher macS kdfS streamS
               geom hvalid hmactag h16 names (fwd0 nike cipher macS kdfS streamS geom hvalid hmactag
               h16 names) A).plain (strPay nike cipher macS kdfS streamS geom hvalid hmactag h16
-              names (fwd0 nike cipher macS kdfS streamS geom hvalid hmactag h16 names) x) else v))
+              names (fwd0 nike cipher macS kdfS streamS geom hvalid hmactag h16 names) x) else v)
+                  {})
         (strGuess nike cipher macS kdfS streamS geom hvalid hmactag h16 names (fwd0 nike cipher
             macS kdfS streamS geom hvalid hmactag h16 names) A x U u)).run' x.2.2.log := by
   have hk : (forwardKeys0 nike cipher macS kdfS streamS geom hvalid hmactag h16 names (fwd0 nike
@@ -473,7 +478,8 @@ theorem strRun_fwd0_last (names : Role → Name)
         kdfS streamS geom hvalid hmactag h16 names) (strPay nike cipher macS kdfS streamS geom
         hvalid hmactag h16 names (fwd0 nike cipher macS kdfS streamS geom hvalid hmactag h16 names)
         x) default).2
-  have h := hdrRelay_onion_last nike cipher macS kdfS streamS geom hvalid hmactag h16 ((forwardPay
+  have h := hdrRelay_onion_last (patch := {}) nike cipher macS kdfS streamS geom hvalid hmactag h16
+      ((forwardPay
       nike cipher macS kdfS streamS geom hvalid hmactag h16 names (fwd0 nike cipher macS kdfS
       streamS geom hvalid hmactag h16 names) A).proc (strPay nike cipher macS kdfS streamS geom
       hvalid hmactag h16 names (fwd0 nike cipher macS kdfS streamS geom hvalid hmactag h16 names)
@@ -566,7 +572,7 @@ theorem finOwnRun_last (names : Role → Name) (A : (Protocols.RSOR.forwardUnlin
           h16 x.2).2.2)))) (finMine nike cipher macS kdfS streamS geom hvalid hmactag h16 x).1
           x.2.p.c.req.receiver (fun y => if y = x.2.u then Util.Bytes.toVecN _ (((⟨Array.replicate
           geom.payloadTagLength 0⟩ : ByteArray)) ++ (RSOR.body nike macS kdfS streamS geom
-          x.2.p.c.req x.2.o.1)) else x.2.v))
+          x.2.p.c.req x.2.o.1)) else x.2.v) {})
         (strGuess nike cipher macS kdfS streamS geom hvalid hmactag h16 names (fwd1 nike cipher
             macS kdfS streamS geom hvalid hmactag h16 names) A (next4X nike cipher macS kdfS
             streamS geom hvalid hmactag h16 x.2) x.2.U x.2.u)).run' x.2.p.log := by

@@ -1169,9 +1169,14 @@ forward path's header builds, the onion and the reply can be built, the sender's
 payload's length, and the block for a changed payload has no zero tag. Towards showing that
 nothing else in that game reads the SURB's payload key: the onion with the last hop's
 encryption given does not read the sender's payload beyond its length, and of the randomness
-reads the forward path's draw only (`onionOfStream_last`). Not yet ported: the same for the
-rest of the game, the oracle form and that it asks once (`Protocols.RSOR.viaEnc_once` is
-general), world 1 at the exit, and the two encrypt-once games. The split of the draws and the comparison itself are
+reads the forward path's draw only (`onionOfStream_last`). The last-hop relay of the TLU→
+proof and its closed forms (`lastRelay`, `hdrRelay_eq_lastRelay`, `hdrRelay_onion_last`) now
+take a patch, so world 1 at the exit is a game against that relay under world 1's patch
+(`backRun1_last`): the relay's reply under the exit's header is replaced by the onion sent on,
+and the sender refuses the header that goes with it. Not yet ported: that patch absorbed into
+the relay's answers (the reply becomes the onion sent on for the unchanged payload), the
+oracle form and that it asks once (`Protocols.RSOR.viaEnc_once` is general), that the rest of
+the game does not read the SURB's payload key, and the two encrypt-once games. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the

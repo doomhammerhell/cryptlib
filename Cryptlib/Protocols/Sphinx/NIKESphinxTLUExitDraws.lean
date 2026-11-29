@@ -2372,7 +2372,7 @@ theorem finOwnRun_eq_fwd0_last (names : Role → Name) (A : (Protocols.RSOR.forw
       cipher macS kdfS streamS geom hvalid hmactag h16 x.2).2.2)))) (finMine nike cipher macS kdfS
       streamS geom hvalid hmactag h16 x).1 x.2.p.c.req.receiver (fun y => if y = x.2.u then
       Util.Bytes.toVecN _ (((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray)) ++ (RSOR.body
-      nike macS kdfS streamS geom x.2.p.c.req x.2.o.1)) else x.2.v))
+      nike macS kdfS streamS geom x.2.p.c.req x.2.o.1)) else x.2.v) {})
       (strGuess nike cipher macS kdfS streamS geom hvalid hmactag h16 names (fwd1 nike cipher macS
           kdfS streamS geom hvalid hmactag h16 names) A (next4X nike cipher macS kdfS streamS geom
           hvalid hmactag h16 x.2) x.2.U x.2.u)).run' x.2.p.log
@@ -2474,7 +2474,7 @@ theorem finOwnRun_eq_fwd0_last (names : Role → Name) (A : (Protocols.RSOR.forw
               x.2.p.c.req.receiver]).size (((⟨Array.replicate geom.payloadTagLength 0⟩ :
               ByteArray)) ++ (RSOR.body nike macS kdfS streamS geom x.2.p.c.req x.2.o.1))
               ((RSOR.path nike x.2.p.c.req.fwd [.recipient x.2.p.c.req.receiver]).size - 1 -
-              x.2.p.c.pos)) else x.2.v))
+              x.2.p.c.pos)) else x.2.v) {})
       (strGuess nike cipher macS kdfS streamS geom hvalid hmactag h16 names (fwd0 nike cipher macS
           kdfS streamS geom hvalid hmactag h16 names) A (x.2.km, sd, (toDraw0 nike cipher macS kdfS
           streamS geom hvalid hmactag h16 (next4X nike cipher macS kdfS streamS geom hvalid hmactag
