@@ -1481,7 +1481,14 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    the one game shows the layer after it from a uniform keystream and a uniform blinding
    seed, the other the first layer over the rest of the path under a forward draw of its own.
    It needs the fresh start after the relay (`dropGame`) and the relabelling of the
-   keystream's tail as the filler of the rest of the path; it is not started. The
+   keystream's tail as the filler of the rest of the path; it is not started. Two things are in
+   place for it. The relay's place is the same for the two hybrids of a
+   step (`tailFrontPlace` reads the hybrid `dn` only), so in both games the relay refuses the
+   same element; and the bytes of the MAC step begin with a version no relay accepts
+   (`procD_badVersion`, `tailFrontH_version`), so the relay answers nothing under the one
+   header of the game. Hence the game from a uniform keystream reads the keystream and the two
+   blocks through the world it shows only (`tailFrontRun_congr`), and what is left is a
+   statement about the two shown worlds. The
    construction, after `blindPost` of TLU→ and `backPost0` of SLU←: an adversary on `dropGame`
    that draws what the game from a uniform keystream draws but the relay's blinding seed,
    names the forward path's secret, the path of the draw and the relay's place (`drawKey`,
