@@ -1502,10 +1502,17 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    of an onion over the rest of the path from that secret, when the middle world's onion
    builds and its filler is the forward path's filler followed by the front of the padding
    (`tailFrontWT_fresh`, from `layerHdr_spliceAt_route`, `layer_zero_pktFn`,
-   `tailFrontTail_keys` and `encTrace_shift`). Left for a step: the distribution of that
-   filler; the front of the padding is the keystream's
-   tail masked by the other hops' keystreams, so exchanging the keystream's tail with the
-   middle of a filler draw, masked, is a bijection that carries one game to the other. Two
+   `tailFrontTail_keys` and `encTrace_shift`). The distribution of that filler: the front of
+   the padding
+   is the keystream's tail masked by the other hops' keystreams (`frontPad_spliceAt`), and
+   exchanging the keystream's tail with the middle of a filler draw under that mask
+   (`swapMid`) is its own inverse (`swapMid_involutive`), puts the right bytes in the filler
+   (`swapMid_filler`) and keeps the draws uniform (`evalDistEq_swapFiller`). So on the draws
+   of the hybrid with the role handled, the fresh-secret side shows that hybrid's world
+   (`tailFrontSwapW`, `tailFrontSwapW_mid`), off the draws on which the forward path's
+   header or the middle world's onion does not build (`tailFrontMidBad`). Left for a step:
+   the two games as draws (the fresh-secret side through `evalDistEq_swapFiller`), and the
+   step's bound from the pieces. Two
    points on the step, the first already used. First, the key game needs a place
    for the
    role's key on every challenge, also when the hop before the shown layer has the other role
