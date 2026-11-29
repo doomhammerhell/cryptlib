@@ -1254,7 +1254,11 @@ place, through the key game, the MAC, the payload cipher and the keystream gener
 steps of `NIKESphinxPay.lean` at `Role.sender`; then, from a uniform keystream at the sender
 and an ideal payload cipher there, the last layer's header bytes of the one are those of the
 other with the head of the keystream shifted (as in `hdrMsg_shift`), and the block under the
-hops in front is uniform in both. None of this is started for NIKE Sphinx. The split of the draws
+hops in front is uniform in both. The first step is there (`NIKESphinxSLUSender.lean`): each
+of the two worlds is written as its draws, with the sender's key pair drawn first and the
+secret of the path of the onion sent on drawn apart (`swapFresh_play_evalDistEq`,
+`swapReply_play_evalDistEq`, with `freshSwap_draw_bind`, `replySwap_draw_bind`). The views
+around the sender's keys and the chain are not started. The split of the draws
 and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU←
