@@ -1488,18 +1488,21 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    (`procD_badVersion`, `tailFrontH_version`), so the relay answers nothing under the one
    header of the game. Hence the game from a uniform keystream reads the keystream and the two
    blocks through the world it shows only (`tailFrontRun_congr`), and what is left is a
-   statement about the two shown worlds. The
-   construction, after `blindPost` of TLU→ and `backPost0` of SLU←: an adversary on `dropGame`
-   that draws what the game from a uniform keystream draws but the relay's blinding seed,
-   names the forward path's secret, the path of the draw and the relay's place (`drawKey`,
-   `drawHops`, `drawPos`), and, given what lies after the relay (`tail`), shows the layer
-   `layerFn` at the shown position from the hops' functions spliced at the relay
-   (`spliceAt`): those up to the relay from the hops' keys with the relay's keystream `U`,
-   those after it from `tail`. With `tailOf` (the sender's own secret through the relay's
-   blinding seed, `tailOf_hopKeysWith`) this is the game of `tailFrontViewS`; with
-   `freshTail` it is the first layer over the rest of the path from a fresh secret, whose
-   filler is the front of the padding after the relay (`layerHdr_drop`, `frontPad`), a
-   function of the keystream's tail that is uniform when the tail is. Two
+   statement about the two shown worlds. The game on a world is
+   `tailFrontRunW` (`tailFrontRun_world`); the hybrid with the role handled shows the world
+   in the middle where the relay waited and the earlier hybrid's world elsewhere
+   (`tailHybWorld_step`, `tailFrontViewS_done`). In `NIKESphinxSTIStep.lean` the shown world
+   is a function of what lies after the relay (`tailFrontWT`, from the hops' functions
+   spliced at the relay; `tailFrontPostW`), which with the sender's own tail is the hybrid's
+   world (`tailFrontWT_real`, from `tail_splice` and `nextOfStream_eq_layerFn`). The
+   adversary on `dropGame` is `tailFrontDropAdv`, and the hybrid's game from a uniform
+   keystream is that game's side with the sender's own secret
+   (`tailFrontIdeal_evalDistEq_drop`). Left for a step: the side with a fresh secret against
+   the hybrid with the role handled. There the shown layer is the first layer over the rest
+   of the path from the fresh secret, with the filler followed by the front of the padding
+   as its filler (`layerHdr_drop`, `frontPad`); the front of the padding is the keystream's
+   tail masked by the other hops' keystreams, so exchanging the keystream's tail with the
+   middle of a filler draw, masked, is a bijection that carries one game to the other. Two
    points on the step, the first already used. First, the key game needs a place
    for the
    role's key on every challenge, also when the hop before the shown layer has the other role
