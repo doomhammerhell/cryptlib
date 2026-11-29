@@ -598,6 +598,375 @@ theorem swapPair_le_keyGame (names : Role → Name) (A : (Protocols.RSOR.swapPai
         (swapReply_sub_keyGame_le nike cipher macS kdfS streamS geom hvalid hmactag h16 names A))
     (le_of_eq rfl)) (le_of_eq rfl)) le_rfl
 
+/-- The sender's place is on the path whose keys are replaced. -/
+theorem swapPos_lt {names : Role → Name} {Oth : Type} {A : (Protocols.RSOR.swapPair
+    (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+    hmactag h16)).Adversary}
+    (D : PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names Oth A) :
+    drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 names) D
+      < (drawHops nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+          (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+          hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag
+          h16 names) D).size := by
+  have h : (drawHops nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16
+      names) D).size
+      = (D.c.req.back.drop D.c.pos).hops.length := by
+    unfold drawHops
+    simp only [Array.size_modify]
+    exact RSOR.path_size nike _ _
+  exact lt_of_lt_of_eq (Nat.sub_one_lt (Nat.ne_of_gt (List.length_pos_iff.2
+    (D.c.req.back.drop_ne D.c.pos.isLt)))) h.symm
+
+/-! ## The MAC step at the sender -/
+
+/-- `swapFreshView`, with the tag of hop `j` of the fresh onion's path given. -/
+def swapFreshViewTAt (names : Role → Name) {pk : RSOR.Key nike}
+    (ch : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names pk) (o : (RSOR.Randomness nike geom × (Msg geom × Name ×
+        RSOR.Randomness nike geom)))
+    (a : ByteArray) (ks : List HopKeys) (j : ℕ) (tag : ByteArray) : Protocols.RSOR.World 𝒮 :=
+  Protocols.RSOR.BackwardChallenge.world1With ch.c
+    (RSOR.form nike cipher macS kdfS streamS geom ch.c.req o.1 ch.c.req.first)
+    (Protocols.RSOR.BackwardChallenge.ownAt ch.c o.1)
+    (Protocols.RSOR.BackwardChallenge.exitAt ch.c o.1)
+    (onionOfTag nike cipher macS kdfS streamS geom (ch.c.swapReq o.2.1 o.2.2.1).first (ch.c.swapReq
+        o.2.1 o.2.2.1) o.2.2.2 a ks j tag)
+    (onionOfTag nike cipher macS kdfS streamS geom (ch.c.swapReq o.2.1 o.2.2.1).last (ch.c.swapReq
+        o.2.1 o.2.2.1) o.2.2.2 a ks j tag).1
+
+/-- **World 1 with the fresh onion sent on uses the replaced hop's MAC key for one tag only**,
+when that hop is the last of the path. -/
+theorem swapFreshView_tag (names : Role → Name) {pk : RSOR.Key nike}
+    (ch : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names pk) (o : (RSOR.Randomness nike geom × (Msg geom × Name ×
+        RSOR.Randomness nike geom)))
+    (a : ByteArray) (c : nike.PrivateKey) (hops : Array PathHop) (j : ℕ) (x : Rest)
+    (km : Vector UInt8 32) (n : ℕ) (hj : j < n)
+    (hjp : j < (RSOR.path nike (ch.c.swapReq o.2.1 o.2.2.1).fwd [.recipient (ch.c.swapReq o.2.1
+        o.2.2.1).receiver]).size)
+    (hi : (ch.c.swapReq o.2.1 o.2.2.1).fwd.hops.length - 1 ≤ j) :
+    swapFreshView nike cipher macS kdfS streamS geom hvalid hmactag h16 names ch o a (hopKeysWith
+        nike kdfS c hops j (restKeys x km) n)
+      = swapFreshViewTAt nike cipher macS kdfS streamS geom hvalid hmactag h16 names ch o a
+          (hopKeysWith nike kdfS c hops j (restKeys x default) n) j (Util.Bytes.ofVector (macS.mac
+          (Util.Bytes.ofVector km) (onionMsg nike macS streamS geom (ch.c.swapReq o.2.1 o.2.2.1)
+          o.2.2.2 a (hopKeysWith nike kdfS c hops j (restKeys x default) n) j))) :=
+  congrArg₂ (Protocols.RSOR.BackwardChallenge.world1With ch.c _ _ _)
+    (onionOfKeys_tag nike cipher macS kdfS streamS geom (ch.c.swapReq o.2.1 o.2.2.1).first
+        (ch.c.swapReq o.2.1 o.2.2.1) o.2.2.2 a c hops j x km n hj hjp (Nat.zero_le j))
+    (congrArg Prod.fst
+      (onionOfKeys_tag nike cipher macS kdfS streamS geom (ch.c.swapReq o.2.1 o.2.2.1).last
+          (ch.c.swapReq o.2.1 o.2.2.1) o.2.2.2 a c hops j x km n hj hjp hi))
+
+/-- The bytes of the fresh onion that the sender's tag covers. -/
+def swapFreshM {names : Role → Name} {A : (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S :=
+    𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)).Adversary}
+    (x : Rest × PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names (RSOR.Randomness nike geom × (Msg geom
+        × Name × RSOR.Randomness nike geom)) A) : ByteArray :=
+  onionMsg nike macS streamS geom (x.2.c.swapReq x.2.o.2.1 x.2.o.2.2.1) x.2.o.2.2.2 (groupElem nike
+      (drawKey nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names x.2) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag
+      h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+      kdfS streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 names) x default).toArray 0) (drawKeys nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮))
+      (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names (swapPlace
+      nike cipher macS kdfS streamS geom hvalid hmactag h16 names) x default) (drawPos nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap
+      (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names
+      (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 names) x.2)
+
+/-- World 1 with the fresh onion sent on, from the sender's tag. -/
+def swapFreshViewT {names : Role → Name} {A : (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S
+    := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)).Adversary}
+    (x : Rest × PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names (RSOR.Randomness nike geom × (Msg geom
+        × Name × RSOR.Randomness nike geom)) A)
+    (tag : Vector UInt8 macS.tagSize) : Protocols.RSOR.World 𝒮 :=
+  swapFreshViewTAt nike cipher macS kdfS streamS geom hvalid hmactag h16 names (⟨x.2.keys, x.2.c⟩ :
+      PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names x.2.k.1) x.2.o (groupElem nike (drawKey nike cipher macS kdfS
+      streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮))
+      (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names x.2)
+      (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16
+      names) x default).toArray 0) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS
+      streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 names) x default) (drawPos nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike
+      cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 names) x.2) (Util.Bytes.ofVector tag)
+
+/-- **World 1 with the fresh onion sent on and the sender's keys replaced, from the sender's
+tag.** -/
+theorem swapFreshView_draw_tag {names : Role → Name} {A : (Protocols.RSOR.swapPair
+    (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+    hmactag h16)).Adversary}
+    (x : Rest × PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names (RSOR.Randomness nike geom × (Msg geom
+        × Name × RSOR.Randomness nike geom)) A) (km : Vector UInt8 32) :
+    drawView nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 names) (swapFreshView nike cipher macS kdfS streamS geom hvalid hmactag h16 names) x km
+      = swapFreshViewT nike cipher macS kdfS streamS geom hvalid hmactag h16 x (macS.mac
+          (Util.Bytes.ofVector km) (swapFreshM nike cipher macS kdfS streamS geom hvalid hmactag
+          h16 x)) := by
+  unfold drawView swapFreshViewT swapFreshM
+  exact swapFreshView_tag nike cipher macS kdfS streamS geom hvalid hmactag h16 names (⟨x.2.keys,
+      x.2.c⟩ : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS
+      streamS geom hvalid hmactag h16)) .sender names x.2.k.1) x.2.o _ (drawKey nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S :=
+      𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names x.2)
+    (drawHops nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 names) x.2) (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS
+        streamS geom hvalid hmactag h16 names) x.2) x.1 km _
+    (swapPos_lt nike cipher macS kdfS streamS geom hvalid hmactag h16 x.2)
+    (lt_of_lt_of_eq (Nat.sub_one_lt (Nat.ne_of_gt (List.length_pos_iff.2
+      (x.2.c.req.back.drop_ne x.2.c.pos.isLt)))) (RSOR.path_size nike _ _).symm)
+    (le_of_eq rfl)
+
+/-- **The MAC step for world 1 with the fresh onion sent on.** With the sender's keys replaced,
+the sender may answer the element of its place under one header only, up to a MAC forgery and
+the chance that the bytes under its tag do not have a header's length. -/
+theorem swapFresh_keyGame_sub_macOnly_le (names : Role → Name) (A : (Protocols.RSOR.swapPair
+    (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+    hmactag h16)).Adversary) :
+    |(Pr{let b ← (keyGame cipher macS kdfS streamS geom (swapFreshAdv nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 names A)
+        false)}[b = true]).toReal
+      - (Pr{let b ← (macOnly nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+          kdfS streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 names) _
+          (swapDraw nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.freshSwap
+              (S := 𝒮))) (swapFreshView nike cipher macS kdfS streamS geom hvalid hmactag h16
+              names) A (swapFreshM nike cipher macS kdfS streamS geom hvalid hmactag h16))}[b =
+              true]).toReal|
+    ≤ (Pr{let b ← (Primitives.MAC.forgeExp macS (macForge nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike
+        cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names
+        (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 names) _ (swapDraw nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.freshSwap (S := 𝒮))) A
+            (swapFreshM nike cipher macS kdfS streamS geom hvalid hmactag h16)
+        (swapFreshViewT nike cipher macS kdfS streamS geom hvalid hmactag h16)))}[b = true]).toReal
+      + (Pr{let x ← (macDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+          kdfS streamS geom hvalid hmactag h16)) .sender names _ (swapDraw nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 (Protocols.RSOR.freshSwap (S := 𝒮))) A)}[¬
+          (swapFreshM nike cipher macS kdfS streamS geom hvalid hmactag h16 x).size = (2 +
+              nike.publicKeySize + geom.routingInfoLength)]).toReal := by
+  refine keyGame_false_sub_gameOnly_le nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS
+      streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 names) _ _
+    (swapFreshView nike cipher macS kdfS streamS geom hvalid hmactag h16 names) A (swapFreshM nike
+        cipher macS kdfS streamS geom hvalid hmactag h16) (swapFreshViewT nike cipher macS kdfS
+        streamS geom hvalid hmactag h16)
+    (fun x => (swapFreshM nike cipher macS kdfS streamS geom hvalid hmactag h16 x).size = (2 +
+        nike.publicKeySize + geom.routingInfoLength))
+    (fun x hg => hg) (fun x km _ => ?_)
+  exact swapFreshView_draw_tag nike cipher macS kdfS streamS geom hvalid hmactag h16 x km
+
+/-- `swapReplyView`, with the tag of hop `j` of the path given. -/
+def swapReplyViewTAt (names : Role → Name) {pk : RSOR.Key nike}
+    (ch : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names pk) (o : (RSOR.Randomness nike geom × (RSOR.Randomness nike
+        geom × (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)))))
+    (a : ByteArray) (ks : List HopKeys) (j : ℕ) (tag : ByteArray) : Protocols.RSOR.World 𝒮 :=
+  Protocols.RSOR.BackwardChallenge.world1With ch.c
+    (RSOR.form nike cipher macS kdfS streamS geom ch.c.req o.1 ch.c.req.first)
+    (Protocols.RSOR.BackwardChallenge.ownAt ch.c o.1)
+    (Protocols.RSOR.BackwardChallenge.exitAt ch.c o.1)
+    ((backLayerOfTag nike cipher macS streamS geom 0 (swapReplyReq nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 ch.c) ((default, o.2.1.1, default, o.2.1.2.2.2) : RSOR.Randomness
+        nike geom) a ks j tag).1, o.2.2)
+    (backLayerOfTag nike cipher macS streamS geom ((ch.c.req.back.drop ch.c.pos).hops.length - 1)
+        (swapReplyReq nike cipher macS kdfS streamS geom hvalid hmactag h16 ch.c) ((default,
+        o.2.1.1, default, o.2.1.2.2.2) : RSOR.Randomness nike geom) a ks j tag).1
+
+/-- **World 1 with the onion built like a reply layer sent on uses the replaced hop's MAC key
+for one tag only.** -/
+theorem swapReplyView_tag (names : Role → Name) {pk : RSOR.Key nike}
+    (ch : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names pk) (o : (RSOR.Randomness nike geom × (RSOR.Randomness nike
+        geom × (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)))))
+    (a : ByteArray) (c : nike.PrivateKey) (hops : Array PathHop) (j : ℕ) (x : Rest)
+    (km : Vector UInt8 32) (n : ℕ) (hj : j < n)
+    (hjp : j < (RSOR.path nike (ch.c.req.back.drop ch.c.pos) [.surbReply o.2.1.2.2.2]).size) :
+    swapReplyView nike cipher macS kdfS streamS geom hvalid hmactag h16 names ch o a (hopKeysWith
+        nike kdfS c hops j (restKeys x km) n)
+      = swapReplyViewTAt nike cipher macS kdfS streamS geom hvalid hmactag h16 names ch o a
+          (hopKeysWith nike kdfS c hops j (restKeys x default) n) j (Util.Bytes.ofVector (macS.mac
+          (Util.Bytes.ofVector km) (backMsg nike macS streamS geom (swapReplyReq nike cipher macS
+          kdfS streamS geom hvalid hmactag h16 ch.c) ((default, o.2.1.1, default, o.2.1.2.2.2) :
+          RSOR.Randomness nike geom) a (hopKeysWith nike kdfS c hops j (restKeys x default) n) j)))
+          :=
+  congrArg₂ (Protocols.RSOR.BackwardChallenge.world1With ch.c _ _ _)
+    (congrArg (fun y : Onion geom => (y.1, o.2.2))
+      (backLayerOfKeys_tag nike cipher macS kdfS streamS geom 0 (swapReplyReq nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 ch.c) ((default, o.2.1.1, default, o.2.1.2.2.2) :
+          RSOR.Randomness nike geom) a c hops j x km n hj hjp))
+    (congrArg Prod.fst
+      (backLayerOfKeys_tag nike cipher macS kdfS streamS geom ((ch.c.req.back.drop
+          ch.c.pos).hops.length - 1) (swapReplyReq nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 ch.c) ((default, o.2.1.1, default, o.2.1.2.2.2) : RSOR.Randomness nike geom)
+          a c hops j x km n hj hjp))
+
+/-- The bytes of the onion built like a reply layer that the sender's tag covers. -/
+def swapReplyM {names : Role → Name} {A : (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S :=
+    𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)).Adversary}
+    (x : Rest × PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names (RSOR.Randomness nike geom ×
+        (RSOR.Randomness nike geom × (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength)))) A) : ByteArray :=
+  backMsg nike macS streamS geom (swapReplyReq nike cipher macS kdfS streamS geom hvalid hmactag
+      h16 x.2.c) ((default, x.2.o.2.1.1, default, x.2.o.2.1.2.2.2) : RSOR.Randomness nike geom)
+      (groupElem nike (drawKey nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS
+      streamS geom hvalid hmactag h16)) .sender names x.2) (drawKeys nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮))
+      (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names (swapPlace
+      nike cipher macS kdfS streamS geom hvalid hmactag h16 names) x default).toArray 0) (drawKeys
+      nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16
+      names) x default) (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS
+      streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 names) x.2)
+
+/-- World 1 with the onion built like a reply layer sent on, from the sender's tag. -/
+def swapReplyViewT {names : Role → Name} {A : (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S
+    := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)).Adversary}
+    (x : Rest × PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names (RSOR.Randomness nike geom ×
+        (RSOR.Randomness nike geom × (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength)))) A)
+    (tag : Vector UInt8 macS.tagSize) : Protocols.RSOR.World 𝒮 :=
+  swapReplyViewTAt nike cipher macS kdfS streamS geom hvalid hmactag h16 names (⟨x.2.keys, x.2.c⟩ :
+      PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names x.2.k.1) x.2.o (groupElem nike (drawKey nike cipher macS kdfS
+      streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮))
+      (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names x.2)
+      (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16
+      names) x default).toArray 0) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS
+      streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 names) x default) (drawPos nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike
+      cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 names) x.2) (Util.Bytes.ofVector tag)
+
+/-- **World 1 with the onion built like a reply layer sent on and the sender's keys replaced,
+from the sender's tag.** -/
+theorem swapReplyView_draw_tag {names : Role → Name} {A : (Protocols.RSOR.swapPair
+    (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+    hmactag h16)).Adversary}
+    (x : Rest × PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names (RSOR.Randomness nike geom ×
+        (RSOR.Randomness nike geom × (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength)))) A) (km : Vector UInt8 32) :
+    drawView nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 names) (swapReplyView nike cipher macS kdfS streamS geom hvalid hmactag h16 names) x km
+      = swapReplyViewT nike cipher macS kdfS streamS geom hvalid hmactag h16 x (macS.mac
+          (Util.Bytes.ofVector km) (swapReplyM nike cipher macS kdfS streamS geom hvalid hmactag
+          h16 x)) := by
+  unfold drawView swapReplyViewT swapReplyM
+  exact swapReplyView_tag nike cipher macS kdfS streamS geom hvalid hmactag h16 names (⟨x.2.keys,
+      x.2.c⟩ : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS
+      streamS geom hvalid hmactag h16)) .sender names x.2.k.1) x.2.o _ (drawKey nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S :=
+      𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names x.2)
+    (drawHops nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 names) x.2) (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS
+        streamS geom hvalid hmactag h16 names) x.2) x.1 km _
+    (swapPos_lt nike cipher macS kdfS streamS geom hvalid hmactag h16 x.2)
+    (lt_of_lt_of_eq (Nat.sub_one_lt (Nat.ne_of_gt (List.length_pos_iff.2
+      (x.2.c.req.back.drop_ne x.2.c.pos.isLt)))) (RSOR.path_size nike _ _).symm)
+
+/-- **The MAC step for world 1 with the onion built like a reply layer sent on.** With the sender's
+    keys replaced,
+the sender may answer the element of its place under one header only, up to a MAC forgery and
+the chance that the bytes under its tag do not have a header's length. -/
+theorem swapReply_keyGame_sub_macOnly_le (names : Role → Name) (A : (Protocols.RSOR.swapPair
+    (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+    hmactag h16)).Adversary) :
+    |(Pr{let b ← (keyGame cipher macS kdfS streamS geom (swapReplyAdv nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 names A)
+        false)}[b = true]).toReal
+      - (Pr{let b ← (macOnly nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+          kdfS streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 names) _
+          (swapDraw nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher
+              macS kdfS streamS geom hvalid hmactag h16)) (swapReplyView nike cipher macS kdfS
+              streamS geom hvalid hmactag h16 names) A (swapReplyM nike cipher macS kdfS streamS
+              geom hvalid hmactag h16))}[b = true]).toReal|
+    ≤ (Pr{let b ← (Primitives.MAC.forgeExp macS (macForge nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike
+        cipher macS kdfS streamS geom hvalid hmactag h16)) .sender names
+        (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 names) _ (swapDraw nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS
+            streamS geom hvalid hmactag h16)) A (swapReplyM nike cipher macS kdfS streamS geom
+            hvalid hmactag h16)
+        (swapReplyViewT nike cipher macS kdfS streamS geom hvalid hmactag h16)))}[b = true]).toReal
+      + (Pr{let x ← (macDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+          kdfS streamS geom hvalid hmactag h16)) .sender names _ (swapDraw nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid
+          hmactag h16)) A)}[¬
+          (swapReplyM nike cipher macS kdfS streamS geom hvalid hmactag h16 x).size = (2 +
+              nike.publicKeySize + geom.routingInfoLength)]).toReal := by
+  refine keyGame_false_sub_gameOnly_le nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS
+      streamS geom hvalid hmactag h16)) .sender names (swapPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 names) _ _
+    (swapReplyView nike cipher macS kdfS streamS geom hvalid hmactag h16 names) A (swapReplyM nike
+        cipher macS kdfS streamS geom hvalid hmactag h16) (swapReplyViewT nike cipher macS kdfS
+        streamS geom hvalid hmactag h16)
+    (fun x => (swapReplyM nike cipher macS kdfS streamS geom hvalid hmactag h16 x).size = (2 +
+        nike.publicKeySize + geom.routingInfoLength))
+    (fun x hg => hg) (fun x km _ => ?_)
+  exact swapReplyView_draw_tag nike cipher macS kdfS streamS geom hvalid hmactag h16 x km
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx

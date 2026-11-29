@@ -1267,7 +1267,13 @@ build (`swapFresh_sub_keyGame_le`, `swapReply_sub_keyGame_le`, with the events `
 and `swapReplyBad`; the sender's key is at the last hop by `getLast?_drop_of_lt`). Together
 (`swapPair_le_keyGame`, with `abs_sub_le_five`): the advantage in telling the two onions apart
 is at most those two chances, the key game advantage of each world's adversary, and the
-distance between the two key games with the sender's keys replaced. The MAC,
+distance between the two key games with the sender's keys replaced. The MAC step is there
+for both worlds (`swapFresh_keyGame_sub_macOnly_le`, `swapReply_keyGame_sub_macOnly_le`): each
+view uses the sender's MAC key for one tag only (`swapFreshView_tag`, `swapReplyView_tag`,
+`swapFreshView_draw_tag`, `swapReplyView_draw_tag`, with `swapFreshViewTAt`,
+`swapReplyViewTAt`, `swapFreshM`, `swapReplyM`, `swapFreshViewT`, `swapReplyViewT` and
+`swapPos_lt`), so with the keys replaced the sender may answer under one header only, up to a
+MAC forgery and the chance that the bytes under its tag do not have a header's length. The
 payload cipher and keystream steps at the sender and the last-layer comparison are not
 started. The split of the draws
 and the comparison itself are
