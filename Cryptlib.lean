@@ -150,6 +150,7 @@ import Cryptlib.Protocols.Sphinx.NIKESphinxSLUSwap
 import Cryptlib.Protocols.Sphinx.NIKESphinxSLUShift
 import Cryptlib.Protocols.Sphinx.NIKESphinxSLUDraws
 import Cryptlib.Protocols.Sphinx.NIKESphinxSLUJoin
+import Cryptlib.Protocols.Sphinx.NIKESphinxSLUExit
 import Cryptlib.Protocols.Sphinx.RelayMac
 import Cryptlib.Protocols.RSORPayload
 import Cryptlib.Protocols.Sphinx.Schemes

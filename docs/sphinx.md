@@ -1150,7 +1150,13 @@ keystream is a game whose relay asks for one encryption (`exitRun0_eq`, `exitOra
 is the encrypt-once game with the cipher (`exit_real_evalDistEq`); world 1 at the exit is the
 same game with a uniform block for the encryption (`exitRun1_eq`, `exit_ideal_le`); so the
 two differ by the advantage against one encryption (`Primitives.WideBlockCipher.oneEncExp`)
-and the draws that are not good. None of this is ported to NIKE Sphinx yet. The split of the draws and the comparison itself are
+and the draws that are not good. For NIKE Sphinx the first step is there
+(`NIKESphinxSLUExit.lean`): the exit relay's reply to the sender's own payload is the next
+relay's name, the header of the reply's first layer, and one encryption under the SURB's
+payload key (`replyOf_body_enc`); so the last-hop relay of the TLU→ proof (`lastRes`), with
+the sender's block for the unchanged payload and a block without the zero tag for any other,
+delivers the sender's message and replies with that encryption, and does nothing for any
+other payload (`lastRes_exit`). The rest of the exit case is not ported. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
