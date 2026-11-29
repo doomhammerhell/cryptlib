@@ -1456,7 +1456,14 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    is split through it (`tailFirst_le_steps`): at most the advantage in telling the hybrid with
    the role `.relay` handled from the hybrid with both roles handled, and the advantage in
    telling the hybrid with no role handled from the one with `.relay` handled. The step for
-   one role is not started. In order:
+   one role is not started. Two points for it. First, the key game needs a place for the
+   role's key on every challenge, also when the hop before the shown layer has the other role
+   or there is none: there the two hybrids show the same world, and the place can be a path of
+   one hop with the role's own key, with a view that does not read the keys. Second, the
+   layer after a keyed relay from its header keystream is `nextOfStream` of TLU→
+   (`nextOfStream_eq_layerFn`), so the comparison with a first layer over the rest of the path
+   should reuse TLU→'s last comparison (`NIKESphinxTLUNext.lean` and the files after it,
+   with `blindGame`) rather than be built again. In order:
    - The hybrid over the relay's role, as for KEM Sphinx (`tailHyb`, `tailDone`, `tailRho` in
      `KEMSphinxSTI.lean`): the challenge lets that relay be `.relay` or `.back`, the key game
      fixes the role first, so the step is done once per role. When the shown layer is the
