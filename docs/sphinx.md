@@ -477,7 +477,8 @@ of `Protocols.RSOR.Scheme` (`NIKESphinxRSOR.scheme`). TLU→ is proved down to i
 two games stated for the NIKE (`keyGame`, `blindGame`), and explicit events on the draws. The
 events are not bounded, and neither game is reduced to a standard assumption. SLU← is proved
 down to its terms too (`backwardUnlinkable_le` in `NIKESphinxSLUSender.lean`, described at the
-end of this section). STI↔ is split through its middle world, and neither half is bounded yet.
+end of this section). STI↔ is split through its middle world, and neither half is bounded
+yet.
 
 The KEM Sphinx proofs do not carry over. There each hop has its own seed, and a proof replaces
 one hop's keys in a game around that hop's ciphertext. NIKE Sphinx has one secret per path,
@@ -1389,8 +1390,18 @@ the first layer of a request, with the honest backward relay answering nothing t
 layer at its position. The middle world is that world for the request with the whole backward
 path (`midReq`, `tailMid_evalDistEq`), world 1 for the request with the path cut at the relay
 (`cutReq`, `tailWorld_true`), so the second half is the game of those two
-(`tailSecond_advantage_eq`). The plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once
-for any property of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
+(`tailSecond_advantage_eq`). The key game step at the honest backward relay is done for that
+game (`tailBack_le_keyGame`): the advantage is at most the chance that the reply's packet does
+not build for either request (`tailBackBad`), the key game advantage of each world's
+adversary (`tailBackAdv`), and the distance between the two key games with the relay's keys
+replaced. It rests on the view of a request's world around the relay's keys (`tailBackView`,
+`tailBackPlace`), which on the sender's own keys is the world (`tailBackView_real`, from
+`backOnionOfKeys_real`, `backLayerOfKeys_real` and `formBack_hdr`), on the world written as
+its draws with the backward path's secret drawn apart (`tailBack_play_evalDistEq`), and on the
+step for one request (`tailBack_sub_keyGame_le`). The MAC, payload cipher and keystream steps
+there, and the comparison of the two requests from a uniform keystream, are not started. The
+plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
+of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
 1. The first half, the relay before the shown layer. That relay may have either honest role,
    so the step is done once per role through a hybrid. At the relay: the key game, the MAC
