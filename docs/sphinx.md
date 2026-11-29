@@ -1314,7 +1314,11 @@ the fresh onion at the shifted keystream (`swapShift`) has the bytes under the s
 and the view of the other world on the draws `swapToReply`, which have the same randomness
 for the onion sent on and the fresh onion's block under the hops in front (`swapPayF`) as the
 payload. With that, steps 1 and 2 are done but for the use of `evalDistEq_encTrace_last` in
-step 4. The plan for the
+step 4. Step 3 is done too (`swapRun_shift`): on those draws, and when the block a changed
+payload is decrypted to does not begin with the zero tag, the game with the fresh onion at
+the shifted keystream is the game of the other world on the draws that go with it, whatever
+blocks the latter's cipher answers with. The patch refuses the one header the sender would
+answer, and the sender replies to nothing under it. What is left is steps 4 and 5. The plan for the
 rest, with what it uses:
 
 1. The headers. The fresh onion's layers are `layerFn` (`onionOfStream_eq_layerFn`,
