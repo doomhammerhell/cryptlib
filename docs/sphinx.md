@@ -1403,8 +1403,15 @@ step for one request (`tailBack_sub_keyGame_le`). The MAC step is done for eithe
 `tailBackViewT`, `tailBackView_draw_tag`, `tailBackPos_lt`), and so is the payload cipher
 step (`tailBack_macOnly_sub_pay_le`): the world does not read the relay's payload key
 (`tailBackViewTAt_congr`, `tailBackPay_keys`, with `tailBackPlain`, `tailBackViewE`,
-`tailBackGoodP`). The keystream step there, and the comparison of the two requests from a
-uniform keystream, are not started. The
+`tailBackGoodP`). The keystream step is done as well (`tailBack_pay_evalDistEq_prg`, from
+`tailBackPay_ideal_eq`): from the relay's header keystream the world is the first layer around
+the reply block's header in closed form (`backOnionOfHdr`, `backHdrBytes`), with the relay
+answering nothing to the header of the reply's layer at its position (`backHdrFn`); the forms
+are `tailBackMS`, `tailBackPlainS`, `tailBackViewS`. The four steps are joined in
+`tailBack_le_stream`: the second half is at most the terms above for each request, the
+advantage of each world's adversary against the keystream generator, and the distance between
+the two games played from a uniform keystream at the relay. That distance, the comparison of
+the whole backward path with the path cut at the relay, is not started. The
 plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
 of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
