@@ -1308,8 +1308,13 @@ the same in front (`lastHdr_shift`, with the shifted keystream `lastShiftU`): th
 the last hop's tag are the same, and with the same tag there so is every layer's header. The
 fresh onion's first and last layers are in closed form (`onionOfStream_end`, with
 `layerHdr_size_end`): the header of that layer of the header function, and the block the hops
-from that layer on left. What is left of steps 1 and 2 is to put the two worlds' views
-together from these. The plan for the
+from that layer on left. Put together (`swapView_shift`): on the draws on which the fresh
+onion's payload has a payload's length and both headers build (`swapGood`), the world with
+the fresh onion at the shifted keystream (`swapShift`) has the bytes under the sender's tag
+and the view of the other world on the draws `swapToReply`, which have the same randomness
+for the onion sent on and the fresh onion's block under the hops in front (`swapPayF`) as the
+payload. With that, steps 1 and 2 are done but for the use of `evalDistEq_encTrace_last` in
+step 4. The plan for the
 rest, with what it uses:
 
 1. The headers. The fresh onion's layers are `layerFn` (`onionOfStream_eq_layerFn`,
