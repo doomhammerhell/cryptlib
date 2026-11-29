@@ -1213,8 +1213,11 @@ encrypt-once game is, after the shared draws, the exit game with the cipher unde
 key and IV, or with a uniform block, at the exit, and world 0 on the backward path
 (`oneEnc_backExitAdv`). At the exit, after the shared draws, world 0 is the exit game with the
 cipher under a uniform key and IV, off the draws that are not good (`backGoodX`,
-`back0_exit_real`). Still to do there: the same for world 1 and the game with a uniform block,
-and the two put under the shared draws. The split of the draws and the comparison itself are
+`back0_exit_real`), and world 1 with the onion built like a reply layer is the exit game with
+a uniform block for the encryption, off the draws that are not good or on which the onion sent
+on does not build (`back1_exit_ideal`). Still to do there: the two put under the shared
+draws, with the advantage against one encryption between them, and the result joined with the
+backward path. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the

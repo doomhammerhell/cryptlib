@@ -404,7 +404,6 @@ theorem evalDistEq_exit1 {D : Type} [SampleableType D]
       let km ← $ᵗ KM
       let seed ← $ᵗ SD
       let u ← $ᵗ G
-      let _v ← $ᵗ G
       let U ← $ᵗ (Vector UInt8 n)
       E bx r.1 rx.1 rx.2.2.2 km seed u U)
       =ᵈ (do
@@ -427,10 +426,6 @@ theorem evalDistEq_exit1 {D : Type} [SampleableType D]
   refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
       OracleComp.EvalDistEq.bind_const _ _) ?_
   refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
-      OracleComp.EvalDistEq.bind_const _ _) ?_
-  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
-      EvalDistEq.bind_right _ fun sid => EvalDistEq.bind_right _ fun bx => EvalDistEq.bind_right _
-      fun km => EvalDistEq.bind_right _ fun seed => EvalDistEq.bind_right _ fun u =>
       OracleComp.EvalDistEq.bind_const _ _) ?_
   refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
       OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
