@@ -1261,8 +1261,12 @@ secret of the path of the onion sent on drawn apart (`swapFresh_play_evalDistEq`
 whose keys the key game replaces is the rest of the backward path, and the sender's place is
 its last hop (`swapPlace`). Each world has its view around those keys (`swapFreshView`,
 `swapReplyView`, with the request `swapReplyReq`), and on the sender's own keys the view is
-the world, when the onion sent on builds (`swapFreshView_real`, `swapReplyView_real`). The
-key game step itself and the rest of the chain are not started. The split of the draws
+the world, when the onion sent on builds (`swapFreshView_real`, `swapReplyView_real`). So
+each world is the key game's real world, up to the chance that the onion sent on does not
+build (`swapFresh_sub_keyGame_le`, `swapReply_sub_keyGame_le`, with the events `swapFreshBad`
+and `swapReplyBad`; the sender's key is at the last hop by `getLast?_drop_of_lt`). The MAC,
+payload cipher and keystream steps at the sender and the last-layer comparison are not
+started. The split of the draws
 and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU←

@@ -350,6 +350,198 @@ theorem swapReplyView_real (names : Role → Name) {pk : RSOR.Key nike}
   unfold swapReplyView Protocols.RSOR.BackwardChallenge.world1Of
   exact congrArg₂ (Protocols.RSOR.BackwardChallenge.world1With ch.c _ _ _) hs hr
 
+omit nike cipher macS kdfS streamS geom hvalid hmactag h16 in
+/-- The last of a list's tail from a place on it is the list's last. -/
+theorem getLast?_drop_of_lt {α : Type} (l : List α) (n : ℕ) (h : n < l.length) :
+    (l.drop n).getLast? = l.getLast? := by
+  rw [List.getLast?_drop, ite_eq_right (Nat.not_le.2 h)]
+
+/-- The draws with the fresh onion sent on that the exact step does not cover: that onion
+cannot be built. -/
+def swapFreshBad {names : Role → Name} {A : (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S
+    := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)).Adversary}
+    (D : PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names
+      (RSOR.Randomness nike geom × (Msg geom × Name × RSOR.Randomness nike geom)) A) : Prop :=
+  ¬ ∃ pkt, RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike (D.c.swapReq D.o.2.1
+      D.o.2.2.1).fwd [.recipient (D.c.swapReq D.o.2.1 D.o.2.2.1).receiver]) (setKey D.o.2.2.2 D.d).1
+    (RSOR.body nike macS kdfS streamS geom (D.c.swapReq D.o.2.1 D.o.2.2.1) (setKey D.o.2.2.2 D.d))
+        0 = .ok pkt
+
+set_option maxHeartbeats 4000000 in
+/-- **World 1 with the fresh onion sent on is the key game's real world, off the bad
+draws.** -/
+theorem swapFresh_sub_keyGame_le (names : Role → Name) (A : (Protocols.RSOR.swapPair
+    (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+    hmactag h16)).Adversary) :
+    |(Pr{let x ← Protocols.RSOR.Property.play names A true}[x = true]).toReal
+      - (Pr{let x ← (keyGame cipher macS kdfS streamS geom (swapFreshAdv nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 names A)
+          true)}[x = true]).toReal|
+    ≤ (Pr{let D ← (propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names _ (swapDraw nike cipher macS kdfS
+        streamS geom hvalid hmactag h16 (Protocols.RSOR.freshSwap (S := 𝒮)))
+        A)}[swapFreshBad nike cipher macS kdfS streamS geom hvalid hmactag h16 D]).toReal := by
+  have e1 := (swapFresh_play_evalDistEq nike cipher macS kdfS streamS geom hvalid hmactag h16 names
+      A).prEvent_eq (fun x => x = true)
+  have e2 := (keyGame_true_evalDistEq nike cipher macS kdfS streamS geom hvalid hmactag h16 _
+      .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 names) _
+    (swapDraw nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.freshSwap (S :=
+        𝒮))) (swapFreshView nike cipher macS kdfS streamS geom hvalid hmactag h16 names)
+        A).prEvent_eq (fun x => x = true)
+  refine le_of_eq_of_le (congrArg₂ (fun a b : ENNReal => |a.toReal - b.toReal|) e1 e2) ?_
+  refine KEMSphinx.prEvent_bind_toReal_sub_le_of_bad _ _ _ (swapFreshBad nike cipher macS kdfS
+      streamS geom hvalid hmactag h16) (fun D hD => ?_)
+    (fun x => x = true)
+  obtain ⟨pkt, hpkt⟩ := Classical.not_not.mp hD
+  have hne : (D.c.req.back.drop D.c.pos).hops ≠ [] := D.c.req.back.drop_ne D.c.pos.isLt
+  have hlen : 0 < (D.c.req.back.drop D.c.pos).hops.length := List.length_pos_iff.2 hne
+  have hlast : (D.c.req.back.drop D.c.pos).hops.length - 1 < (D.c.req.back.drop
+      D.c.pos).hops.length := Nat.sub_one_lt (by omega)
+  have hkey : ((D.c.req.back.drop D.c.pos).hops[(D.c.req.back.drop D.c.pos).hops.length -
+      1]'hlast).key = D.k.1 := by
+    have h1 : (D.c.req.back.drop D.c.pos).hops[(D.c.req.back.drop D.c.pos).hops.length - 1]'hlast
+        = honAt nike cipher macS kdfS streamS geom hvalid hmactag h16 .sender names D.k.1 D.keys
+            .sender :=
+      Option.some.inj ((List.getElem?_eq_getElem hlast).symm.trans
+        (List.getLast?_eq_getElem?.symm.trans
+          ((getLast?_drop_of_lt _ _ D.c.pos.isLt).trans D.c.sender)))
+    rw [h1]
+    rfl
+  have hsz := RSOR.path_size nike (D.c.req.back.drop D.c.pos) ([] : List RoutingCommand)
+  have hmod := modify_publicKey_self (RSOR.path nike (D.c.req.back.drop D.c.pos) [])
+      ((D.c.req.back.drop D.c.pos).hops.length - 1)
+    (Util.Bytes.ofVector (nike.encodePublicKey D.k.1.1))
+    (lt_of_lt_of_eq hlast hsz.symm) (by
+      rw [RSOR.path_getElem! nike _ _ _ hlast]
+      exact congrArg (fun key : RSOR.Key nike =>
+        Util.Bytes.ofVector (nike.encodePublicKey key.1)) hkey)
+  have hK : RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path nike
+      (D.c.req.back.drop D.c.pos) []) (RSOR.path nike (D.c.req.back.drop D.c.pos) []).size
+      = RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path nike
+          (D.c.swapReq D.o.2.1 D.o.2.2.1).fwd [.recipient (D.c.swapReq D.o.2.1
+          D.o.2.2.1).receiver]) (RSOR.path nike (D.c.swapReq D.o.2.1 D.o.2.2.1).fwd [.recipient
+          (D.c.swapReq D.o.2.1 D.o.2.2.1).receiver]).size :=
+    (congrArg (RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path nike
+        (D.c.req.back.drop D.c.pos) [])) hsz).trans
+      ((hopKeys_congr_pub nike kdfS _ _ _ _ fun i hi =>
+        (congrArg PathHop.publicKey (RSOR.path_getElem! nike (D.c.req.back.drop D.c.pos) [] i
+            hi)).trans
+          (congrArg PathHop.publicKey (RSOR.path_getElem! nike (D.c.req.back.drop D.c.pos)
+            [.recipient (D.c.swapReq D.o.2.1 D.o.2.2.1).receiver] i hi)).symm).trans
+        (congrArg (RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path
+            nike (D.c.swapReq D.o.2.1 D.o.2.2.1).fwd [.recipient (D.c.swapReq D.o.2.1
+            D.o.2.2.1).receiver])) (RSOR.path_size nike (D.c.req.back.drop D.c.pos)
+          [.recipient (D.c.swapReq D.o.2.1 D.o.2.2.1).receiver]).symm))
+  have hpl : swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 names (⟨D.keys, D.c⟩ :
+      PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names D.k.1) = ((RSOR.path nike (D.c.req.back.drop D.c.pos) []),
+      (D.c.req.back.drop D.c.pos).hops.length - 1) := rfl
+  unfold propRealOf
+  simp only [hpl]
+  rw [hmod, hK]
+  refine Eq.trans ?_ (ite_eq_left (lt_of_lt_of_eq hlast hsz.symm)).symm
+  rw [swapFreshView_real nike cipher macS kdfS streamS geom hvalid hmactag h16 names (⟨D.keys, D.c⟩
+      : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names D.k.1) D.o D.d pkt hpkt]
+
+/-- The draws with the onion built like a reply layer sent on that the exact step does not
+cover: its packet cannot be built. -/
+def swapReplyBad {names : Role → Name} {A : (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S
+    := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)).Adversary}
+    (D : PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+        (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16)) .sender names
+      (RSOR.Randomness nike geom × (RSOR.Randomness nike geom × (Vector UInt8
+          (geom.payloadTagLength + geom.forwardPayloadLength)))) A) : Prop :=
+  ¬ ∃ x0, RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike (D.c.req.back.drop D.c.pos)
+      [.surbReply D.o.2.1.2.2.2]) (D.d, D.o.2.1.1.2) (⟨Array.replicate geom.forwardPayloadLength 0⟩
+      : ByteArray) 0 = .ok x0
+
+set_option maxHeartbeats 4000000 in
+/-- **World 1 with the onion built like a reply layer sent on is the key game's real world,
+off the bad draws.** -/
+theorem swapReply_sub_keyGame_le (names : Role → Name) (A : (Protocols.RSOR.swapPair
+    (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+    hmactag h16)).Adversary) :
+    |(Pr{let x ← Protocols.RSOR.Property.play names A false}[x = true]).toReal
+      - (Pr{let x ← (keyGame cipher macS kdfS streamS geom (swapReplyAdv nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 names A)
+          true)}[x = true]).toReal|
+    ≤ (Pr{let D ← (propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) .sender names _ (swapDraw nike cipher macS kdfS
+        streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16))
+        A)}[swapReplyBad nike cipher macS kdfS streamS geom hvalid hmactag h16 D]).toReal := by
+  have e1 := (swapReply_play_evalDistEq nike cipher macS kdfS streamS geom hvalid hmactag h16 names
+      A).prEvent_eq (fun x => x = true)
+  have e2 := (keyGame_true_evalDistEq nike cipher macS kdfS streamS geom hvalid hmactag h16 _
+      .sender names (swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 names) _
+    (swapDraw nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS
+        kdfS streamS geom hvalid hmactag h16)) (swapReplyView nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 names) A).prEvent_eq (fun x => x = true)
+  refine le_of_eq_of_le (congrArg₂ (fun a b : ENNReal => |a.toReal - b.toReal|) e1 e2) ?_
+  refine KEMSphinx.prEvent_bind_toReal_sub_le_of_bad _ _ _ (swapReplyBad nike cipher macS kdfS
+      streamS geom hvalid hmactag h16) (fun D hD => ?_)
+    (fun x => x = true)
+  obtain ⟨x0, hx0⟩ := Classical.not_not.mp hD
+  have hne : (D.c.req.back.drop D.c.pos).hops ≠ [] := D.c.req.back.drop_ne D.c.pos.isLt
+  have hlen : 0 < (D.c.req.back.drop D.c.pos).hops.length := List.length_pos_iff.2 hne
+  have hlast : (D.c.req.back.drop D.c.pos).hops.length - 1 < (D.c.req.back.drop
+      D.c.pos).hops.length := Nat.sub_one_lt (by omega)
+  have hkey : ((D.c.req.back.drop D.c.pos).hops[(D.c.req.back.drop D.c.pos).hops.length -
+      1]'hlast).key = D.k.1 := by
+    have h1 : (D.c.req.back.drop D.c.pos).hops[(D.c.req.back.drop D.c.pos).hops.length - 1]'hlast
+        = honAt nike cipher macS kdfS streamS geom hvalid hmactag h16 .sender names D.k.1 D.keys
+            .sender :=
+      Option.some.inj ((List.getElem?_eq_getElem hlast).symm.trans
+        (List.getLast?_eq_getElem?.symm.trans
+          ((getLast?_drop_of_lt _ _ D.c.pos.isLt).trans D.c.sender)))
+    rw [h1]
+    rfl
+  have hsz := RSOR.path_size nike (D.c.req.back.drop D.c.pos) ([] : List RoutingCommand)
+  have hmod := modify_publicKey_self (RSOR.path nike (D.c.req.back.drop D.c.pos) [])
+      ((D.c.req.back.drop D.c.pos).hops.length - 1)
+    (Util.Bytes.ofVector (nike.encodePublicKey D.k.1.1))
+    (lt_of_lt_of_eq hlast hsz.symm) (by
+      rw [RSOR.path_getElem! nike _ _ _ hlast]
+      exact congrArg (fun key : RSOR.Key nike =>
+        Util.Bytes.ofVector (nike.encodePublicKey key.1)) hkey)
+  have hK : RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path nike
+      (D.c.req.back.drop D.c.pos) []) (RSOR.path nike (D.c.req.back.drop D.c.pos) []).size
+      = RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path nike
+          (D.c.req.back.drop D.c.pos) [.surbReply D.o.2.1.2.2.2]) (RSOR.path nike
+          (D.c.req.back.drop D.c.pos) [.surbReply D.o.2.1.2.2.2]).size :=
+    (congrArg (RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path nike
+        (D.c.req.back.drop D.c.pos) [])) hsz).trans
+      ((hopKeys_congr_pub nike kdfS _ _ _ _ fun i hi =>
+        (congrArg PathHop.publicKey (RSOR.path_getElem! nike (D.c.req.back.drop D.c.pos) [] i
+            hi)).trans
+          (congrArg PathHop.publicKey (RSOR.path_getElem! nike (D.c.req.back.drop D.c.pos)
+            [.surbReply D.o.2.1.2.2.2] i hi)).symm).trans
+        (congrArg (RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path
+            nike (D.c.req.back.drop D.c.pos) [.surbReply D.o.2.1.2.2.2])) (RSOR.path_size nike
+                (D.c.req.back.drop D.c.pos)
+          [.surbReply D.o.2.1.2.2.2]).symm))
+  have hpl : swapPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 names (⟨D.keys, D.c⟩ :
+      PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names D.k.1) = ((RSOR.path nike (D.c.req.back.drop D.c.pos) []),
+      (D.c.req.back.drop D.c.pos).hops.length - 1) := rfl
+  unfold propRealOf
+  simp only [hpl]
+  rw [hmod, hK]
+  refine Eq.trans ?_ (ite_eq_left (lt_of_lt_of_eq hlast hsz.symm)).symm
+  rw [swapReplyView_real nike cipher macS kdfS streamS geom hvalid hmactag h16 names (⟨D.keys, D.c⟩
+      : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16)) .sender names D.k.1) D.o D.d x0 hx0]
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx
