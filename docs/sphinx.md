@@ -1300,7 +1300,10 @@ a path hands over that hop's commands (`procD_cmds_append`, `procD_lastHdr_cmds`
 of the second's proof is that of `procD_lastHdr`), so it does not reply under the last layer
 of a path that ends in a reply command (`replyOf_join_reply`), nor under the last layer of a
 path to a recipient when the block it decrypts has no reply block (`replyOf_join_none`). That
-is step 3 below, but for its use. The plan for the rest, with what it uses:
+is step 3 below, but for its use. For step 2 the fact about the cipher is there: a run of
+hops' payload encryptions from the last hop's block keeps a uniform block uniform
+(`evalDistEq_encTrace_last`, from `encTrace_last_size` and `encTrace_last_injective`). The
+plan for the rest, with what it uses:
 
 1. The headers. The fresh onion's layers are `layerFn` (`onionOfStream_eq_layerFn`,
    `layerFn_eq`), so their headers are `layerHdr` over the path that ends in the recipient;

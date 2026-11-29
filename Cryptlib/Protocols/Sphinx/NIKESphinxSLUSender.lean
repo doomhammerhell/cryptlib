@@ -3799,6 +3799,74 @@ theorem replyOf_join_none {n : ℕ} (T : Vector UInt8 n) (U : ByteArray) (t : Ho
   · rw [ite_eq_right hz]
     rfl
 
+omit nike macS kdfS streamS geom hvalid hmactag h16 in
+/-- **A run of hops' payload encryptions from the last hop's block keeps that block's length.**
+The last hop's encryption is given as the block `e`. -/
+theorem encTrace_last_size (K : Array HopKeys) (n : ℕ) (init e : ByteArray) (m : ℕ)
+    (hm : 1 ≤ m) (hmn : m ≤ n) :
+    (encTrace (Function.update (keysEnc cipher K) (n - 1) fun _ => e) n init m).size = e.size := by
+  induction m with
+  | zero => omega
+  | succ m ih =>
+    rw [encTrace_succ]
+    rcases Nat.eq_zero_or_pos m with h0 | hpos
+    · subst h0
+      rw [Nat.sub_zero, Function.update_self]
+    · rw [Function.update_of_ne (by omega)]
+      exact (cipher.encrypt_size _ _ _).trans (ih hpos (by omega))
+
+omit nike macS kdfS streamS geom hvalid hmactag h16 in
+/-- **A run of hops' payload encryptions from the last hop's block loses nothing**, on blocks
+of at least 16 bytes. -/
+theorem encTrace_last_injective (K : Array HopKeys) (n : ℕ) (init e e' : ByteArray)
+    (he : 16 ≤ e.size) (he' : 16 ≤ e'.size) (m : ℕ) (hm : 1 ≤ m) (hmn : m ≤ n)
+    (h : encTrace (Function.update (keysEnc cipher K) (n - 1) fun _ => e) n init m = encTrace
+        (Function.update (keysEnc cipher K) (n - 1) fun _ => e') n init m) : e = e' := by
+  induction m with
+  | zero => omega
+  | succ m ih =>
+    rw [encTrace_succ, encTrace_succ] at h
+    rcases Nat.eq_zero_or_pos m with h0 | hpos
+    · subst h0
+      rw [Nat.sub_zero, Function.update_self, Function.update_self] at h
+      exact h
+    · rw [Function.update_of_ne (by omega), Function.update_of_ne (by omega)] at h
+      have h' := congrArg (cipher.decrypt (K[n - 1 - m]!).payloadEncryption.toArray
+        (Util.Bytes.ofVector (K[n - 1 - m]!).headerEncryptionIV)) h
+      change cipher.decrypt _ _ (cipher.encrypt _ _ _) = cipher.decrypt _ _ (cipher.encrypt _ _ _)
+        at h'
+      rw [cipher.roundTrip _ _ _ (by
+          rw [encTrace_last_size cipher K n init e m hpos (by omega)]
+          exact he),
+        cipher.roundTrip _ _ _ (by
+          rw [encTrace_last_size cipher K n init e' m hpos (by omega)]
+          exact he')] at h'
+      exact ih hpos (by omega) h'
+
+omit nike macS kdfS streamS hvalid hmactag in
+include h16 in
+/-- **A uniform block stays uniform under a run of hops' payload encryptions.** -/
+theorem evalDistEq_encTrace_last {δ : Type} (K : Array HopKeys) (n : ℕ) (init : ByteArray)
+    (m : ℕ) (hm : 1 ≤ m) (hmn : m ≤ n) (C : (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength)) → ProbComp δ) :
+    ($ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)) >>= fun e => C
+        (Util.Bytes.toVecN _
+        (encTrace (Function.update (keysEnc cipher K) (n - 1) fun _ => Util.Bytes.ofVector e)
+          n init m)))
+      =ᵈ ($ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)) >>= C) := by
+  refine KEMSphinx.evalDistEq_of_bijective (Finite.injective_iff_bijective.1 fun e e' h => ?_) C
+  have hs : ∀ x : (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)),
+      (encTrace (Function.update (keysEnc cipher K) (n - 1) fun _ => Util.Bytes.ofVector x)
+        n init m).size = geom.payloadTagLength + geom.forwardPayloadLength := fun x => by
+    rw [encTrace_last_size cipher K n init _ m hm hmn, Util.Bytes.size_ofVector]
+  have h' := congrArg Util.Bytes.ofVector h
+  rw [Util.Bytes.ofVector_toVecN _ (hs e), Util.Bytes.ofVector_toVecN _ (hs e')] at h'
+  have h2 := encTrace_last_injective cipher K n init _ _
+    (by rw [Util.Bytes.size_ofVector]; exact h16) (by rw [Util.Bytes.size_ofVector]; exact h16)
+    m hm hmn h'
+  have h3 := congrArg (Util.Bytes.toVecN (geom.payloadTagLength + geom.forwardPayloadLength)) h2
+  rwa [Util.Bytes.toVecN_ofVector, Util.Bytes.toVecN_ofVector] at h3
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx
