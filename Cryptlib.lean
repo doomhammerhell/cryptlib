@@ -156,6 +156,7 @@ import Cryptlib.Protocols.Sphinx.NIKESphinxSTI
 import Cryptlib.Protocols.Sphinx.NIKESphinxSTIBack
 import Cryptlib.Protocols.Sphinx.NIKESphinxSTIFront
 import Cryptlib.Protocols.Sphinx.NIKESphinxSTIStep
+import Cryptlib.Protocols.Sphinx.NIKESphinxSTIFinal
 import Cryptlib.Protocols.Sphinx.RelayMac
 import Cryptlib.Protocols.RSORPayload
 import Cryptlib.Protocols.Sphinx.Schemes

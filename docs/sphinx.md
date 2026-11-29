@@ -478,8 +478,10 @@ of `Protocols.RSOR.Scheme` (`NIKESphinxRSOR.scheme`). TLU→ is proved down to i
 two games stated for the NIKE (`keyGame`, `blindGame`), and explicit events on the draws. The
 events are not bounded, and neither game is reduced to a standard assumption. SLU← is proved
 down to its terms too (`backwardUnlinkable_le` in `NIKESphinxSLUSender.lean`, described at the
-end of this section). STI↔ is split through its middle world; its second half is bounded
-(`tailSecond_le`), its first half is not started.
+end of this section). STI↔ is proved down to its terms as well (`tailIndistinguishable_le` in
+`NIKESphinxSTIFinal.lean`), through a middle world: the honest relay on the backward path
+(`tailSecond_le`), and the relay before the shown layer, one step of a hybrid for each honest
+role (`tailFront_step_le`).
 
 The KEM Sphinx proofs do not carry over. There each hop has its own seed, and a proof replaces
 one hop's keys in a game around that hop's ciphertext. NIKE Sphinx has one secret per path,
@@ -559,7 +561,7 @@ World 0 of TLU→ is the key game's real world for this view, played by `forward
 draws for which the adversary's onion cannot be built (`play_false_sub_keyGame_le`, the event
 `forwardBad`). The key game's other world is written out as its draws and the adversary's
 second phase against a relay that answers the element of its place with the replacement
-(`propIdealOf`, `keyGame_false_evalDistEq`, `viaOracle_relayImpl`). So world 0 played with the
+(`keyGame_false_evalDistEq_gameAll`, `viaOracle_relayImpl`). So world 0 played with the
 honest relay's keys replaced differs from world 0 by at most `keyAdvantage` for `forwardAdv`
 and the chance of that event. The event is not bounded yet;
 whether a NIKE Sphinx packet builds should depend on the path and the geometry alone.
@@ -1515,8 +1517,15 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    `tailFrontDrawOf_redraw` and `tailFrontCore_evalDistEq`) give the last comparison of a
    step (`tailFront_uniform_le`): the advantage of `tailFrontDropAdv` in `dropGame` and the
    chance of `tailFrontMidBad`. **One step of the hybrid is bounded** (`tailFront_step_le`).
-   Left for STI↔: the sum of the two steps, one for each role, and the final statement from
-   the two halves. Two
+   In `NIKESphinxSTIFinal.lean` the bounds are named (`tailBackCost` for the honest relay on
+   the backward path, `tailStepCost` for one step of the hybrid, `tailHalfCost` for the two
+   steps, one for each honest role), and **STI↔ holds for NIKE Sphinx**
+   (`tailIndistinguishable_le`): the advantage is at most `tailBackCost` plus
+   `tailHalfCost`, from `tailIndistinguishable_le_mid`, `tailSecond_le`,
+   `tailFirst_le_steps` and `tailFront_step_le`. The terms are advantages against the
+   primitives (the key game on the Diffie-Hellman assumption, MAC forgery, the payload
+   cipher, the keystream generator, `dropGame`) and chances of draws on which a packet or a
+   header does not build; the latter are not bounded further here. Two
    points on the step, the first already used. First, the key game needs a place
    for the
    role's key on every challenge, also when the hop before the shown layer has the other role

@@ -571,68 +571,6 @@ theorem propAdv_postK (place : {pk : RSOR.Key nike} → PropCh nike cipher macS 
   simp only [StateT.run', simulateQ_map]
   exact congrArg (fun x => (·.1) <$> x) hv
 
-/-- The second phase of the key game's other world on a draw: the adversary of `P` against the
-honest relays, on the world `view` shows from the hop keys with the relay's replaced by the
-uniform `u`, the relay `ρ` answering the element of its place with the replacement. -/
-def propIdealOf (place : {pk : RSOR.Key nike} → PropCh nike cipher macS kdfS streamS geom hvalid
-    hmactag h16 P ρ names pk → Array PathHop × ℕ)
-    (Oth : Type)
-    (view : {pk : RSOR.Key nike} → PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 P ρ
-        names pk → Oth → ByteArray → List HopKeys
-      → Protocols.RSOR.World 𝒮)
-    (A : P.Adversary) (u : KEMSphinx.KeyTuple × Vector UInt8 32)
-    (D : PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16 P ρ names Oth A) : ProbComp
-        Bool :=
-  let ch : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 P ρ names D.k.1 := ⟨D.keys,
-      D.c⟩
-  let c := (nike.decodePrivateKey D.d).getD default
-  let hops := (place ch).1.modify (place ch).2 fun h =>
-    { h with publicKey := Util.Bytes.ofVector (nike.encodePublicKey D.k.1.1) }
-  let keys := hopKeysWith nike kdfS c hops (place ch).2 (keysOfDraw u) hops.size
-  if (place ch).2 < hops.size then
-    (simulateQ (Protocols.RSOR.oracle (m := ProbComp)
-        (fun h o => pure (if h = ρ then
-            stepOf geom (procWith nike cipher macS streamS geom (keysExcept nike kdfS D.k.2
-              (groupElem nike c keys.toArray (place ch).2) keys.toArray[(place ch).2]!) (join o))
-          else RSOR.proc nike cipher macS kdfS streamS geom (D.keys h).2 o))
-        (fun h msg o => pure (if h = ρ then
-            replyOf cipher geom msg (procWith nike cipher macS streamS geom (keysExcept nike kdfS
-                D.k.2
-              (groupElem nike c keys.toArray (place ch).2) keys.toArray[(place ch).2]!) (join o))
-          else RSOR.reply nike cipher macS kdfS streamS geom (D.keys h).2 msg o))
-        (view ch D.o (groupElem nike c keys.toArray 0) keys).patch)
-      (A.guess D.st (view ch D.o (groupElem nike c keys.toArray 0) keys).onion)).run' D.log
-  else pure false
-
-/-- **The key game's other world, as its draws and then the second phase.** -/
-theorem keyGame_false_evalDistEq
-    (place : {pk : RSOR.Key nike} → PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 P
-        ρ names pk → Array PathHop × ℕ)
-    (Oth : Type) (draw : ProbComp Oth)
-    (view : {pk : RSOR.Key nike} → PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16 P ρ
-        names pk → Oth → ByteArray → List HopKeys
-      → Protocols.RSOR.World 𝒮)
-    (A : P.Adversary) :
-    keyGame cipher macS kdfS streamS geom (propAdvOf nike cipher macS kdfS streamS geom hvalid
-        hmactag h16 P ρ names place Oth draw view A) false
-      =ᵈ ($ᵗ (KEMSphinx.KeyTuple × Vector UInt8 32)) >>= fun u =>
-        propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16 P ρ names Oth draw A >>=
-            propIdealOf nike cipher macS kdfS streamS geom hvalid hmactag h16 P ρ names place Oth
-            view A u := by
-  unfold keyGame
-  simp only [propAdv_pre, bind_assoc, pure_bind]
-  refine EvalDistEq.bind_right _ fun u => ?_
-  unfold propDrawOf propIdealOf
-  simp only [bind_assoc, pure_bind]
-  refine EvalDistEq.bind_right _ fun k => EvalDistEq.bind_right _ fun k₁ =>
-    EvalDistEq.bind_right _ fun k₂ => EvalDistEq.bind_right _ fun out => ?_
-  refine EvalDistEq.trans ?_ (OracleComp.EvalDistEq.bind_bind_swap _ _ _)
-  refine EvalDistEq.bind_right _ fun d => ?_
-  simp only [Bool.false_eq_true, ite_false]
-  split
-  · rw [propAdv_postK]
-  · exact (OracleComp.EvalDistEq.bind_const _ _).symm
-
 /-! ## The key game's other world as a relay game -/
 
 /-- A hop's uniform draws other than its MAC key. -/
