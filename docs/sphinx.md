@@ -1410,8 +1410,15 @@ answering nothing to the header of the reply's layer at its position (`backHdrFn
 are `tailBackMS`, `tailBackPlainS`, `tailBackViewS`. The four steps are joined in
 `tailBack_le_stream`: the second half is at most the terms above for each request, the
 advantage of each world's adversary against the keystream generator, and the distance between
-the two games played from a uniform keystream at the relay. That distance, the comparison of
-the whole backward path with the path cut at the relay, is not started. The
+the two games played from a uniform keystream at the relay. For that distance, the comparison
+of the whole backward path with the path cut at the relay, the fact about headers is there
+(`midHdr_shift`, with the shifted keystream `midShiftU`, from `hdrMsg_shift`, `hopContent_congr`,
+`hopContent_congr_tail` and `layerHdr_front`): a header over a path that goes on past a hop, at
+that hop's keystream with its head shifted, and a header over a path that ends at the hop have
+the same bytes under the hop's tag and, with the same tag there, the same header at every
+layer up to it. What the hop masks on the longer path reads its keystream through the tail
+only, so the shift is a mask of the head by a function of the tail. The views, the run and the
+draws for this comparison are not started. The
 plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
 of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
