@@ -571,6 +571,104 @@ theorem tailFront_sub_keyGame_le (dn : Role → Bool) (ρ : Role) (dnv : Role �
     simp only [hpl, hview]
     exact (ite_eq_left (by simp)).symm
 
+/-! ## The layer after the relay, from its keystream -/
+
+omit h16 in
+include hvalid hmactag in
+set_option maxHeartbeats 4000000 in
+/-- **The layer after hop `j`, its keystream given, reads hop `j`'s keys through its blinding
+factor only.** The hop's MAC key and payload key are not read: its tag and its encryption are
+of the layer before. -/
+theorem nextOfStream_keys (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom)
+    (a : ByteArray) (ks ks' : List HopKeys) (j : ℕ) (U : ByteArray)
+    (hj : j + 1 < (RSOR.path nike q.fwd [.recipient q.receiver]).size) (hjk : j < ks.length) (hjk'
+        : j < ks'.length)
+    (hU : U.size = geom.routingInfoLength + geom.perHopRoutingInfoLength)
+    (ha : a.size = nike.publicKeySize)
+    (hne : ∀ i, i ≠ j → ks.toArray[i]! = ks'.toArray[i]!)
+    (hbf : (ks.toArray[j]!).blindingFactor = (ks'.toArray[j]!).blindingFactor) :
+    nextOfStream nike cipher macS kdfS streamS geom q r a ks j U = nextOfStream nike cipher macS
+        kdfS streamS geom q r a ks' j U := by
+  have hksf : (Function.update (keysKs geom streamS ks.toArray) j U) = (Function.update (keysKs
+      geom streamS ks'.toArray) j U) := funext fun i => by
+    by_cases hi : i = j
+    · rw [hi, Function.update_self, Function.update_self]
+    · rw [Function.update_of_ne hi, Function.update_of_ne hi]
+      unfold keysKs
+      rw [hne i hi]
+  have hge : blindElem nike a ks.toArray = blindElem nike a ks'.toArray := funext fun i =>
+    blindElem_congr nike a _ _ (fun n => by
+      by_cases hn : n = j
+      · rw [hn]
+        exact hbf
+      · rw [hne n hn]) i
+  have htg : ∀ i, j < i → keysTag macS ks.toArray i = keysTag macS ks'.toArray i := fun i hi => by
+    funext M
+    unfold keysTag
+    rw [hne i (Nat.ne_of_gt hi)]
+  have hen : ∀ i, j < i → keysEnc cipher ks.toArray i = keysEnc cipher ks'.toArray i :=
+    fun i hi => by
+      funext b
+      unfold keysEnc
+      rw [hne i (Nat.ne_of_gt hi)]
+  rw [nextOfStream_eq_layerFn nike cipher macS kdfS streamS geom q r a ks j U hvalid hmactag hj hjk
+      hU ha,
+    nextOfStream_eq_layerFn nike cipher macS kdfS streamS geom q r a ks' j U hvalid hmactag hj hjk'
+        hU ha]
+  unfold layerFn
+  rw [hksf, hge]
+  have hiso := nikeHdrTrace_isSome geom (Function.update (keysKs geom streamS ks'.toArray) j U)
+      (Function.update (keysKs geom streamS ks'.toArray) j U) (keysTag macS ks.toArray)
+    (keysTag macS ks'.toArray) (blindElem nike a ks'.toArray) (blindElem nike a ks'.toArray)
+    (RSOR.filler nike geom (RSOR.path nike q.fwd [.recipient q.receiver]) r.1) (RSOR.filler nike
+        geom (RSOR.path nike q.fwd [.recipient q.receiver]) r.1) (RSOR.path nike q.fwd [.recipient
+        q.receiver]) (RSOR.path nike q.fwd [.recipient q.receiver]).size
+  have hL : layerHdr geom (Function.update (keysKs geom streamS ks'.toArray) j U) (keysTag macS
+      ks.toArray) (blindElem nike a ks'.toArray) (RSOR.filler nike geom (RSOR.path nike q.fwd
+      [.recipient q.receiver]) r.1)
+        (RSOR.path nike q.fwd [.recipient q.receiver]) (j + 1)
+      = layerHdr geom (Function.update (keysKs geom streamS ks'.toArray) j U) (keysTag macS
+          ks'.toArray) (blindElem nike a ks'.toArray) (RSOR.filler nike geom (RSOR.path nike q.fwd
+          [.recipient q.receiver]) r.1)
+        (RSOR.path nike q.fwd [.recipient q.receiver]) (j + 1) :=
+    layerHdr_congr_tail geom _ _ _ _ _ _ _ _ j hj (fun i hi => ⟨rfl, htg i hi, rfl⟩) rfl
+  have hE : encTrace (keysEnc cipher ks.toArray) (RSOR.path nike q.fwd [.recipient
+      q.receiver]).size ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray) ++ RSOR.body nike
+      macS kdfS streamS geom q r) ((RSOR.path nike q.fwd [.recipient q.receiver]).size - (j + 1))
+      = encTrace (keysEnc cipher ks'.toArray) (RSOR.path nike q.fwd [.recipient q.receiver]).size
+          ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray) ++ RSOR.body nike macS kdfS
+          streamS geom q r) ((RSOR.path nike q.fwd [.recipient q.receiver]).size - (j + 1)) :=
+    encTrace_congr _ _ _ _ _ (Nat.sub_le _ _) (fun i hi _ => hen i (by omega))
+  by_cases hb : (RSOR.body nike macS kdfS streamS geom q r).size = geom.forwardPayloadLength
+  · rw [ite_eq_left hb, ite_eq_left hb]
+    cases h1 : nikeHdrTrace geom (Function.update (keysKs geom streamS ks'.toArray) j U) (keysTag
+        macS ks.toArray) (blindElem nike a ks'.toArray)
+        (RSOR.filler nike geom (RSOR.path nike q.fwd [.recipient q.receiver]) r.1) (RSOR.path nike
+            q.fwd [.recipient q.receiver]) (RSOR.path nike q.fwd [.recipient q.receiver]).size with
+    | none =>
+      cases h2 : nikeHdrTrace geom (Function.update (keysKs geom streamS ks'.toArray) j U) (keysTag
+          macS ks'.toArray)
+          (blindElem nike a ks'.toArray) (RSOR.filler nike geom (RSOR.path nike q.fwd [.recipient
+              q.receiver]) r.1) (RSOR.path nike q.fwd [.recipient q.receiver]) (RSOR.path nike
+              q.fwd [.recipient q.receiver]).size with
+      | none => rfl
+      | some s' =>
+        rw [h1, h2] at hiso
+        cases hiso
+    | some s =>
+      cases h2 : nikeHdrTrace geom (Function.update (keysKs geom streamS ks'.toArray) j U) (keysTag
+          macS ks'.toArray)
+          (blindElem nike a ks'.toArray) (RSOR.filler nike geom (RSOR.path nike q.fwd [.recipient
+              q.receiver]) r.1) (RSOR.path nike q.fwd [.recipient q.receiver]) (RSOR.path nike
+              q.fwd [.recipient q.receiver]).size with
+      | none =>
+        rw [h1, h2] at hiso
+        cases hiso
+      | some s' =>
+        dsimp only
+        rw [hL, hE]
+  · rw [ite_eq_right hb, ite_eq_right hb]
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx

@@ -1461,8 +1461,12 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    adversary's onion does not build (`tailFrontBad`). It rests on `tailRho`, `tailFrontOn`,
    the place `tailFrontPlace`, the view `tailFrontView` with `tailFrontView_real`, the draws
    `tailFrontDraw`, `tailFrontKey` with `evalDistEq_tailFrontKey`, and the hybrid as its draws
-   (`tailFront_play_evalDistEq`). The rest of the step is not started. Two points on it, the
-   first already used. First, the key game needs a place for the
+   (`tailFront_play_evalDistEq`). For the steps after it, the layer after a hop, its keystream
+   given, reads that hop's keys through its blinding factor only (`nextOfStream_keys`, from
+   `nextOfStream_eq_layerFn`, `layerHdr_congr_tail` and `encTrace_congr`): not its MAC key
+   and not its payload key. The MAC, keystream and fresh-start steps themselves are not
+   started. Two points on the step, the first already used. First, the key game needs a place
+   for the
    role's key on every challenge, also when the hop before the shown layer has the other role
    or there is none: there the two hybrids show the same world, and the place can be a path of
    one hop with the role's own key, with a view that does not read the keys. Second, the
