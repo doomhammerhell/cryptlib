@@ -1473,8 +1473,15 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    `tailFrontM`), the payload cipher step (`tailFront_macOnly_sub_pay_le`; that relay's
    payload key is not read) and the keystream step (`tailFront_pay_evalDistEq_prg`, from
    `tailFrontPay_ideal_eq`; the world from the keystream is `tailFrontViewS`). The steps are
-   not yet joined for the two hybrids of a step, and the fresh start after the relay and the
-   comparison with the next hybrid are not started. Two
+   joined for the two hybrids of a step (`tailFront_le_keyGame`, `tailFront_le_stream`): the
+   advantage in telling a hybrid from the one with the role `ρ` handled too is at most the
+   terms above for each, the advantage of each world's adversary against the keystream
+   generator, and the distance between the two games played from a uniform keystream at the
+   relay. That distance is what is left of a step: where the relay still waits for its step
+   the one game shows the layer after it from a uniform keystream and a uniform blinding
+   seed, the other the first layer over the rest of the path under a forward draw of its own.
+   It needs the fresh start after the relay (`dropGame`) and the relabelling of the keystream's
+   tail as the filler of the rest of the path; it is not started. Two
    points on the step, the first already used. First, the key game needs a place
    for the
    role's key on every challenge, also when the hop before the shown layer has the other role
