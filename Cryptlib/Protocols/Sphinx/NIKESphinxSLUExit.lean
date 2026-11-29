@@ -181,6 +181,35 @@ theorem lastRelay_exit (procO : Role → Onion geom → Option (Protocols.RSOR.S
         rfl))
 
 omit hvalid hmactag h16 in
+/-- **The onion with the last hop's encryption given does not read the sender's payload**
+beyond its length: of the randomness it reads the forward path's draw. -/
+theorem onionOfStream_last (i : ℕ) (q : RSOR.Request nike geom) (r r' : RSOR.Randomness nike geom)
+    (a : ByteArray) (ks : List HopKeys) (j : ℕ) (U tag e : ByteArray)
+    (hj : j + 1 = (RSOR.path nike q.fwd [.recipient q.receiver]).size) (h1 : r.1 = r'.1)
+    (hb : (RSOR.body nike macS kdfS streamS geom q r).size
+      = (RSOR.body nike macS kdfS streamS geom q r').size) :
+    onionOfStream nike cipher macS kdfS streamS geom i q r a ks j U tag e
+      = onionOfStream nike cipher macS kdfS streamS geom i q r' a ks j U tag e := by
+  have hE := encTrace_front (Function.update (keysEnc cipher ks.toArray) j fun _ => e)
+    (Function.update (keysEnc cipher ks.toArray) j fun _ => e)
+    (RSOR.path nike q.fwd [.recipient q.receiver]).size
+    (RSOR.path nike q.fwd [.recipient q.receiver]).size
+    ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray)
+      ++ RSOR.body nike macS kdfS streamS geom q r)
+    ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray)
+      ++ RSOR.body nike macS kdfS streamS geom q r') j (by omega) (by omega) (fun _ _ => rfl)
+    ((encTrace_const _ _ _ e j (by omega) fun b =>
+        congrFun (Function.update_self j (fun _ => e) (keysEnc cipher ks.toArray)) b).trans
+      (encTrace_const _ _ _ e j (by omega) fun b =>
+        congrFun (Function.update_self j (fun _ => e) (keysEnc cipher ks.toArray)) b).symm)
+    j le_rfl
+  rw [Nat.sub_add_cancel (by omega)] at hE
+  unfold onionOfStream nikePktFn
+  rw [h1, hb]
+  unfold encTrace at hE
+  rw [hE]
+
+omit hvalid hmactag h16 in
 /-- The block the last hop of the forward path encrypts is the sender's: the zero tag and the
 payload. -/
 theorem onionBlock_last (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom)
