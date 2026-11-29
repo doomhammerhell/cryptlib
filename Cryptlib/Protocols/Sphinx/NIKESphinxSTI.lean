@@ -95,6 +95,131 @@ theorem tailIndistinguishable_le_mid (names : Role → Name) (A :
       𝒮)).world c true) names
     (Protocols.RSOR.tailPair.ofTail A)
 
+/-! ## The second half: the honest relay on the backward path -/
+
+/-- The request of the middle world: the adversary's, over the rest of the forward path. -/
+def midReq {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) :
+    (q : RSOR.Request nike geom) × Fin q.back.hops.length :=
+  ⟨{ c.req with fwd := c.req.fwd.drop c.pos, fwd_ne := c.req.fwd.drop_ne c.pos.isLt }, c.back⟩
+
+/-- The request of world 1: over the rest of the forward path, and the backward path up to
+its honest relay. -/
+def cutReq {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) :
+    (q : RSOR.Request nike geom) × Fin q.back.hops.length :=
+  ⟨{ c.req with fwd := c.req.fwd.drop c.pos, back := c.req.back.take (c.back + 1),
+                fwd_ne := c.req.fwd.drop_ne c.pos.isLt },
+    ⟨c.back, lt_of_lt_of_eq (lt_min (Nat.lt_succ_self _) c.back.isLt)
+      List.length_take.symm⟩⟩
+
+/-- The first layer of a request's onion, with the honest backward relay answering nothing to
+the reply's layer at its position. -/
+def backWorldOf (Q : ({hon : Protocols.RSOR.Honest 𝒮} → Protocols.RSOR.TailChallenge hon → (q :
+    RSOR.Request nike geom) × Fin q.back.hops.length)) {hon : Protocols.RSOR.Honest 𝒮}
+    (c : Protocols.RSOR.TailChallenge hon) (r : RSOR.Randomness nike geom) :
+    Protocols.RSOR.World 𝒮 :=
+  Protocols.RSOR.tailWorld (S := 𝒮) (Q c).1 r (Q c).1.first (Q c).2
+
+/-- That world with its draw. -/
+def backWorld (Q : ({hon : Protocols.RSOR.Honest 𝒮} → Protocols.RSOR.TailChallenge hon → (q :
+    RSOR.Request nike geom) × Fin q.back.hops.length)) {hon : Protocols.RSOR.Honest 𝒮}
+    (c : Protocols.RSOR.TailChallenge hon) : ProbComp (Protocols.RSOR.World 𝒮) := do
+  let r ← $ᵗ (RSOR.Randomness nike geom)
+  return backWorldOf nike cipher macS kdfS streamS geom hvalid hmactag h16 Q c r
+
+/-- World 1 of STI↔ is that world for the cut request. -/
+theorem tailWorld_true {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) :
+    (Protocols.RSOR.tailIndistinguishable (S := 𝒮)).world c true
+      = backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS
+          kdfS streamS geom hvalid hmactag h16) c := by
+  unfold Protocols.RSOR.tailIndistinguishable backWorld backWorldOf
+  simp only [ite_true]
+  rfl
+
+set_option maxHeartbeats 2000000 in
+/-- The world in the middle is that world for the request over the rest of the forward path,
+after renaming the forward draw. -/
+theorem tailMid_evalDistEq {hon : Protocols.RSOR.Honest 𝒮}
+    (c : Protocols.RSOR.TailChallenge hon) :
+    tailMid nike cipher macS kdfS streamS geom hvalid hmactag h16 c =ᵈ backWorld nike cipher macS
+        kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid
+        hmactag h16) c := by
+  have hid : Function.Bijective (Function.uncurry fun (a : RSOR.Draw nike geom)
+      (b : RSOR.Draw nike geom × Vector UInt8 64 × Vector UInt8 16) =>
+      ((a, b) : RSOR.Randomness nike geom)) := Function.bijective_id
+  have hpt : ∀ (a d : RSOR.Draw nike geom)
+      (b : RSOR.Draw nike geom × Vector UInt8 64 × Vector UInt8 16),
+      tailMidWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 c (a, b) d = backWorldOf
+          nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS
+          streamS geom hvalid hmactag h16) c (d, b) :=
+    fun _ _ _ => rfl
+  unfold tailMid backWorld
+  refine EvalDistEq.trans (KEMSphinx.evalDistEq_pair_of_bijective hid fun r =>
+    $ᵗ (RSOR.Draw nike geom) >>= fun d =>
+      (pure (tailMidWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 c r d) : ProbComp
+          _)).symm ?_
+  simp only [hpt]
+  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  exact KEMSphinx.evalDistEq_pair_of_bijective hid fun r =>
+    (pure (backWorldOf nike cipher macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher
+        macS kdfS streamS geom hvalid hmactag h16) c r) : ProbComp _)
+
+/-- **The second half of STI↔ is the game of the two requests' worlds**: the middle world is
+the world of the request with the whole backward path, world 1 that of the request with the
+backward path cut at its honest relay. -/
+theorem tailSecond_advantage_eq (names : Role → Name)
+    (A : (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailMid nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon)
+        => (Protocols.RSOR.tailIndistinguishable (S := 𝒮)).world c true)).Adversary) :
+    ((Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailMid nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon)
+        => (Protocols.RSOR.tailIndistinguishable (S := 𝒮)).world c true)).advantage names A).toReal
+      = ((Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+          Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun {hon :
+          Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher
+          macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
+          hvalid hmactag h16) c)).advantage names
+        (Protocols.RSOR.tailPair.cast (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom
+            hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c)
+            (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+            backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher
+            macS kdfS streamS geom hvalid hmactag h16) c) A)).toReal := by
+  have h := Protocols.RSOR.tailPair_play_congr (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+      Protocols.RSOR.TailChallenge hon) => tailMid nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) =>
+      (Protocols.RSOR.tailIndistinguishable (S := 𝒮)).world c true) (fun {hon :
+      Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid
+      hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon)
+      => backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS
+      kdfS streamS geom hvalid hmactag h16) c)
+    (fun c => tailMid_evalDistEq nike cipher macS kdfS streamS geom hvalid hmactag h16 c)
+    (fun c => Eq.mpr (congrArg (· =ᵈ _) (tailWorld_true nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 c)) EvalDistEq.rfl) names A
+  exact (Protocols.RSOR.Property.advantage_toReal
+      (P := Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+          Protocols.RSOR.TailChallenge hon) => tailMid nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+          hon) => (Protocols.RSOR.tailIndistinguishable (S := 𝒮)).world c true)) names A).trans
+    ((congrArg₂ (fun a b : ENNReal => |a.toReal - b.toReal|)
+      ((h true).prEvent_eq (fun b => b = true)) ((h false).prEvent_eq (fun b => b = true))).trans
+    (Protocols.RSOR.Property.advantage_toReal (P := Protocols.RSOR.tailPair (fun {hon :
+        Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid
+        hmactag h16) c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon)
+        => backWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS
+        kdfS streamS geom hvalid hmactag h16) c)) names
+      (Protocols.RSOR.tailPair.cast (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+          Protocols.RSOR.TailChallenge hon) => backWorld nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (midReq nike cipher macS kdfS streamS geom hvalid hmactag h16) c) (fun {hon :
+          Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => backWorld nike cipher
+          macS kdfS streamS geom hvalid hmactag h16 (cutReq nike cipher macS kdfS streamS geom
+          hvalid hmactag h16) c) A)).symm)
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx

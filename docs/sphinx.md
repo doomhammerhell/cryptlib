@@ -1384,7 +1384,12 @@ forward path, with a forward draw of its own, around the payload of the adversar
 and the property is split through it (`tailIndistinguishable_le_mid`, from the scheme-free
 `tailPair_advantage_le`): the advantage is at most the advantage in telling the middle world
 from world 1 and the advantage in telling world 0 from the middle world. Neither half is
-bounded yet. The plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once
+bounded yet. For the second half the two worlds have one shape (`backWorld`, `backWorldOf`):
+the first layer of a request, with the honest backward relay answering nothing to the reply's
+layer at its position. The middle world is that world for the request with the whole backward
+path (`midReq`, `tailMid_evalDistEq`), world 1 for the request with the path cut at the relay
+(`cutReq`, `tailWorld_true`), so the second half is the game of those two
+(`tailSecond_advantage_eq`). The plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once
 for any property of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
 1. The first half, the relay before the shown layer. That relay may have either honest role,
