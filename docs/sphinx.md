@@ -1196,8 +1196,13 @@ packet builds and has at least a header's length when the packet builds (`layer_
 proof repeats the first half of `layer_fst_closed`'s and the two could share it), so the
 header of a reply's layer is the header of that layer of the SURB's packet (`formBack_hdr`),
 which reads the backward path's draw and the reply's ID only, as the onion sent on in world 1
-does. Still to do there: the adversary against one encryption, the two encrypt-once games on
-the draws, and the draws that are not good. The split of the draws and the comparison itself are
+does (`backHdrOf`, `replySwap_exit`). So at the exit the two worlds are the common game on
+the same forward draw, with the headers from a draw and a reply ID and with an encryption:
+world 0's from the backward path's draw, its reply's ID and the cipher under the SURB's
+payload key (`back0_exitHdr`), world 1's from what it draws for the onion sent on and that
+onion's block (`back1_exitHdr`, when that onion builds). Still to do there: the adversary
+against one encryption, the two encrypt-once games on the draws, and the draws that are not
+good. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the

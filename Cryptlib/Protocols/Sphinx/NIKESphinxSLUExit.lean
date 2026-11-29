@@ -434,6 +434,48 @@ theorem formBack_hdr (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom
     q.back [.surbReply r.2.2.2] r.2.1 j j.isLt x0 hx0
   rw [formBack_fst nike cipher macS kdfS streamS geom q r m j pkt hpkt hsz, hpkt]
 
+omit hvalid hmactag h16 in
+/-- The header of layer `i` of a sender's header-only packet over the backward path that ends
+in a reply with the ID `sid`, from the draw `d`; a default header when the packet does not
+build. -/
+def backHdrOf (q : RSOR.Request nike geom) (d : RSOR.Draw nike geom) (sid : Vector UInt8 16)
+    (i : ℕ) : Vector UInt8 geom.headerLength :=
+  match RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike q.back [.surbReply sid]) d
+      (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray) i with
+  | .ok pkt => (split geom pkt).1
+  | .error _ => (default : Onion geom).1
+
+/-- **The onion built like a reply layer, when the honest relay is the exit relay**: its header
+and the header that goes with it are the first and the last layer's header of a sender's
+header-only packet over the backward path, from the draw and the reply ID it is given, and its
+block is the block it is given when that packet builds. -/
+theorem replySwap_exit {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.BackwardChallenge hon)
+    (xx : RSOR.Randomness nike geom × (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength))) (hp : c.pos.val = 0) :
+    ((replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16).of c xx).2
+        = backHdrOf nike cipher macS kdfS streamS geom c.req xx.1.1 xx.1.2.2.2
+          (c.req.back.hops.length - 1)
+      ∧ ((replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16).of c xx).1.1
+        = backHdrOf nike cipher macS kdfS streamS geom c.req xx.1.1 xx.1.2.2.2 0
+      ∧ ((∃ x0, RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike c.req.back
+          [.surbReply xx.1.2.2.2]) xx.1.1 (⟨Array.replicate geom.forwardPayloadLength 0⟩ :
+              ByteArray) 0 = .ok x0) → ((replySwap nike cipher macS kdfS streamS geom hvalid
+              hmactag h16).of c xx).1.2 = xx.2) := by
+  have e : ∀ n : ℕ, n = 0 → c.req.back.drop n = c.req.back := by
+    rintro _ rfl
+    rfl
+  have hd := e _ hp
+  unfold replySwap backHdrOf
+  dsimp only
+  rw [hd]
+  refine ⟨rfl, ?_, ?_⟩
+  · generalize RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike c.req.back
+      [.surbReply xx.1.2.2.2]) xx.1.1 (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray) 0
+          = e
+    cases e <;> rfl
+  · rintro ⟨x0, hx0⟩
+    rw [hx0]
+
 variable (W : Protocols.RSOR.BackSwap (sphinx nike cipher macS kdfS streamS geom hvalid hmactag
   h16))
 
@@ -1496,6 +1538,91 @@ theorem back0_exitRun {names : Role → Name} {A : (Protocols.RSOR.backwardWith 
       · exact (ite_pos_inst _ hs).trans (ite_pos_inst _ hs).symm
       · exact (ite_neg_inst _ hs).trans ((ite_neg_inst _ hs).trans (ite_neg_inst _ hc)).symm
   · exact ite_congr_inst _ _ fun _ => by rw [hfst m, hname]
+
+set_option maxHeartbeats 4000000 in
+/-- World 0 at the exit as the common game, the headers it replies with and refuses from the
+backward path's draw and the reply's ID. -/
+theorem back0_exitHdr {names : Role → Name} {A : (Protocols.RSOR.backwardWith W).Adversary}
+    (x : PropStrX nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names
+      (RSOR.Randomness nike geom × (Vector UInt8 (geom.payloadTagLength +
+          geom.forwardPayloadLength))) A) (U : KEMSphinx.Keystream geom) (u v : (Vector UInt8
+          (geom.payloadTagLength + geom.forwardPayloadLength)))
+    (hp : x.2.2.c.pos.val = 0)
+    (hT : pathBuilds geom (RSOR.path nike x.2.2.c.req.fwd [.recipient x.2.2.c.req.receiver]) 1)
+    (hr : RSOR.Reliable nike cipher macS kdfS streamS geom x.2.2.c.req x.2.2.o.1)
+    (hbody : (RSOR.body nike macS kdfS streamS geom x.2.2.c.req x.2.2.o.1).size =
+        geom.forwardPayloadLength)
+    (hv : ¬ ((Util.Bytes.ofVector v).extract 0 geom.payloadTagLength).data.all (· == 0) = true) :
+    propStrRun nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+        W) .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names) A
+        (backMS0 nike cipher macS kdfS streamS geom hvalid hmactag h16 W) (backPlainS0 nike cipher
+            macS kdfS streamS geom hvalid hmactag h16 W) (backViewS0 nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 W) x U u v
+      = backExitRun nike cipher macS kdfS streamS geom hvalid hmactag h16 W x x.2.2.o.1.1 U u
+        (backHdrOf nike cipher macS kdfS streamS geom x.2.2.c.req x.2.2.o.1.2.1 x.2.2.o.1.2.2.2
+            (x.2.2.c.req.back.hops.length - 1))
+        (backHdrOf nike cipher macS kdfS streamS geom x.2.2.c.req x.2.2.o.1.2.1 x.2.2.o.1.2.2.2 0)
+            (fun y : (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)) =>
+            Util.Bytes.toVecN (geom.payloadTagLength + geom.forwardPayloadLength) (cipher.encrypt
+            ((Util.Bytes.ofVector x.2.2.o.1.2.2.1).extract 0 48).data ((Util.Bytes.ofVector
+            x.2.2.o.1.2.2.1).extract 48 64) (Util.Bytes.ofVector y))) := by
+  have hb : 0 < x.2.2.c.req.back.hops.length := Nat.zero_lt_of_lt x.2.2.c.pos.isLt
+  obtain ⟨-, -, x0, sprp, hx0, -⟩ :=
+    RSOR.reply_spec nike cipher macS kdfS streamS geom hvalid hmactag h16 x.2.2.c.req x.2.2.o.1
+        x.2.2.c.req.msg hr hb
+  rw [back0_exitRun nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U u v hp hT hr hbody
+      hv,
+    formBack_hdr nike cipher macS kdfS streamS geom hvalid hmactag h16 x.2.2.c.req x.2.2.o.1
+        x.2.2.c.req.msg ⟨x.2.2.c.req.back.hops.length - 1, Nat.sub_one_lt (Nat.ne_of_gt hb)⟩ x0
+      hx0, formBack_hdr nike cipher macS kdfS streamS geom hvalid hmactag h16 x.2.2.c.req x.2.2.o.1
+          x.2.2.c.req.msg ⟨0, hb⟩ x0 hx0]
+  rfl
+
+set_option maxHeartbeats 4000000 in
+/-- World 1 with the onion built like a reply layer, at the exit, as the common game: the
+headers from the draw and the reply ID it draws for the onion, and the block it draws for the
+encryption. This holds also when the onion sent on builds. -/
+theorem back1_exitHdr {names : Role → Name}
+    {A : (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+        h16)).Adversary}
+    (x : PropStrX nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+        h16)) .relay names
+      (RSOR.Randomness nike geom × (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+          h16).X) A) (U : KEMSphinx.Keystream geom)
+    (u v : (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)))
+    (hp : x.2.2.c.pos.val = 0)
+    (hT : pathBuilds geom (RSOR.path nike x.2.2.c.req.fwd [.recipient x.2.2.c.req.receiver]) 1)
+    (hr : RSOR.Reliable nike cipher macS kdfS streamS geom x.2.2.c.req x.2.2.o.1)
+    (hbody : (RSOR.body nike macS kdfS streamS geom x.2.2.c.req x.2.2.o.1).size =
+        geom.forwardPayloadLength)
+    (hv : ¬ ((Util.Bytes.ofVector v).extract 0 geom.payloadTagLength).data.all (· == 0) = true)
+    (hx : ∃ x0, RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike x.2.2.c.req.back
+      [.surbReply x.2.2.o.2.1.2.2.2]) x.2.2.o.2.1.1 (⟨Array.replicate geom.forwardPayloadLength 0⟩
+          : ByteArray) 0 = .ok x0) :
+    propStrRun nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+        (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) .relay names
+        (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher
+            macS kdfS streamS geom hvalid hmactag h16) names) A (backMS1 nike cipher macS kdfS
+            streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid
+            hmactag h16))
+        (backPlainS1 nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher
+            macS kdfS streamS geom hvalid hmactag h16)) (backViewS1 nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+            h16)) x U u v
+      = backExitRun nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher
+          macS kdfS streamS geom hvalid hmactag h16) x x.2.2.o.1.1 U u
+        (backHdrOf nike cipher macS kdfS streamS geom x.2.2.c.req x.2.2.o.2.1.1 x.2.2.o.2.1.2.2.2
+            (x.2.2.c.req.back.hops.length - 1))
+        (backHdrOf nike cipher macS kdfS streamS geom x.2.2.c.req x.2.2.o.2.1.1 x.2.2.o.2.1.2.2.2
+            0) (fun _ => x.2.2.o.2.2) := by
+  obtain ⟨h1, h2, h3⟩ := replySwap_exit nike cipher macS kdfS streamS geom hvalid hmactag h16
+      x.2.2.c x.2.2.o.2 hp
+  rw [back1_exitRun nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher
+      macS kdfS streamS geom hvalid hmactag h16) x U u v hp hT hr hbody hv]
+  unfold backRefuse backSentOn
+  rw [h1, h2, h3 hx]
 
 end Final
 
