@@ -1204,9 +1204,10 @@ onion's block (`back1_exitHdr`, when that onion builds). Their draws, with no Sp
 argument (`NIKESphinxSLUDraws.lean`): a uniform string is its head and its tail drawn apart
 (`evalDistEq_split`), so the SURB's key material is the cipher's key and IV; world 0's draws at
 the exit are those of the encrypt-once game with the cipher (`evalDistEq_exit0`), and world 1's
-those of the encrypt-once game with a uniform block (`evalDistEq_exit1`). Still to do there:
-the adversary against one encryption, these lemmas instantiated with the exit game, and the
-draws that are not good. The split of the draws and the comparison itself are
+those of the encrypt-once game with a uniform block (`evalDistEq_exit1`). World 0 played from
+a uniform keystream is the shared draws and then its own (`back0Inner`, `back0_pre`), and
+`backEX` is the exit game after the shared draws. Still to do there: the adversary against one
+encryption, these lemmas instantiated with the exit game, and the draws that are not good. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
