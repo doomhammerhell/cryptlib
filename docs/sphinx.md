@@ -558,7 +558,7 @@ draws for which the adversary's onion cannot be built (`play_false_sub_keyGame_l
 second phase against a relay that answers the element of its place with the replacement
 (`propIdealOf`, `keyGame_false_evalDistEq`, `viaOracle_relayImpl`). So world 0 played with the
 honest relay's keys replaced differs from world 0 by at most `keyAdvantage` for `forwardAdv`
-and the chance of that event (`play_false_sub_ideal_le`). The event is not bounded yet;
+and the chance of that event. The event is not bounded yet;
 whether a NIKE Sphinx packet builds should depend on the path and the geometry alone.
 
 The steps on the replaced keys are stated for a relay whatever its packet format, so that NIKE
@@ -600,11 +600,13 @@ A relay that answers one element under one header only decrypts, under that head
 onion's payload with its payload key, and under any other refuses the element
 (`onlyAnsH_join`, `procWith_join`).
 The honest relays' oracle, with one relay answering one header, is the one-decryption oracle of
-the payload game (`oracle_onlyAnsH`, for any answer under that header). The onion uses the relay's payload key for one encryption,
+the payload game (`oracle_onlyAnsH`, for any answer under that header). The onion uses the relay's
+payload key for one encryption,
 of `onionBlock` (`onionOfTag_enc`), and reads that key nowhere else (`onion_payloadKey`); a
 relay handed its payload's decryption does not read it either (`procD_payloadKey`). The second
 phase against a relay that answers one header is the second phase against the one-decryption
-oracle (`relayImpl_onlyAnsH_run`, `relayImpl_onlyAns_run`), and the hops' keys with and without the relay's payload key
+oracle (`relayImpl_onlyAnsH_run`, `relayImpl_onlyAns_run`), and the hops' keys with and without
+the relay's payload key
 agree off the relay (`payKeys`). World 0 after its MAC step has a payload game, `forwardPay`,
 and draw by draw it is that game with the cipher (`forwardPay_run`), on draws where the bytes
 under the relay's tag have a header's length and carry the relay's element, and the block the
@@ -627,7 +629,7 @@ the adversary `forwardStreamAdv`, which plays world 0 from the keystream it is g
 
 - world 0 to the key game's real world: the chance the onion does not build
   (`play_false_sub_keyGame_le`);
-- real keys to replaced keys: `keyAdvantage` of `forwardAdv` (`play_false_sub_ideal_le`);
+- real keys to replaced keys: `keyAdvantage` of `forwardAdv`;
 - any header to the challenge header only: a forgery against the MAC, and the chance that the
   tagged bytes do not have a header's length (`forward_ideal_sub_only_le`);
 - from there to world 0 played from a uniform header keystream, an ideal payload cipher and one
@@ -989,7 +991,8 @@ is at most, for each world, the bad-draw chance, the key-game advantage, a forge
 tag-length chance, the payload step's bad-draw chance and one-query advantage, and the
 keystream generator's advantage, plus the distance between the two worlds played from a
 uniform header keystream at the relay, an ideal payload cipher there and one header. That
-distance is not bounded yet: it is the sender's chain and the last comparison. As for KEM Sphinx, the
+distance is not bounded yet: it is the sender's chain and the last comparison. As for KEM Sphinx,
+the
 property itself is split through the onion built like a reply layer (`replySwap` for NIKE
 Sphinx, `backwardUnlinkable_le_split` in `NIKESphinxSLUSplit.lean`): the advantage is at most
 the advantage in telling the fresh forward onion from that onion in world 1 (a game at the
@@ -1012,7 +1015,8 @@ form in which the hops after the relay can be replaced; the relay's tag is there
 whatever the header puts under it (`backRun0_fnMac`, from `layerHdr_tagAt`: a layer's header
 uses a hop's tagging function once). And it reads the hops after the relay through what
 lies after the relay only, the element that reaches the next hop and those hops' keys
-(`backPost0`, `backPost0_real` in `NIKESphinxSLUTail.lean`, from `tail_splice`). Comparing the two worlds, the last
+(`backPost0`, `backPost0_real` in `NIKESphinxSLUTail.lean`, from `tail_splice`). Comparing the two
+worlds, the last
 backward hop and the exit are not done.
 
 The comparison uses one more game on the NIKE (`dropGame`, `NIKESphinxSLUDrop.lean`). The
@@ -1046,7 +1050,8 @@ header's tag. So the bytes under each hop's tag and each layer's header are the 
 relay's tag agree are the same up to the relay, whatever lies after it (`layerHdr_front`).
 These are not yet used on the draws. The comparison of the two worlds through one game
 has begun in `NIKESphinxSLUJoin.lean` with one fact: the forwarding relay answers its header
-once, so the block it hands on in world 0 is one uniform block (`fwdRelay_fresh`). It also has the lemma that joins two headers at the relay: they are the
+once, so the block it hands on in world 0 is one uniform block (`fwdRelay_fresh`). It also has the
+lemma that joins two headers at the relay: they are the
 same up to the relay when what the relay's keystream head masks comes out the same
 (`layerHdr_join`); the lemma for the other side of the relay, that with the hops' functions
 spliced there the long header's later layers are a short header's layers
@@ -1100,7 +1105,8 @@ what world 1 draws for the onion it sends on (`replySwap_fst`, `replySwap_snd`).
 which the reply's header or the onion sent on do not build are left as events. The two worlds
 draw different things for the challenger, so each is first written as the shared draws (the
 honest relays' keys, the adversary's first phase, the secret of the path) and then its own
-(`backSet`, `propDrawOf_set`; world 1 so in `back1_pre`, its own part `back1Inner`). World 1's run from a uniform
+(`backSet`, `propDrawOf_set`; world 1 so in `back1_pre`, its own part `back1Inner`). World 1's run
+from a uniform
 keystream is, on a draw on the backward path whose reply header builds, the shared game on the
 reference header (`back1_run_refRun`, from `backRun1_fnMac`, `tail_splice` and
 `back1_refRun`). For world 0's side of the last step: the front of the padding of a header
@@ -1123,7 +1129,8 @@ world 1's draws are that form (`evalDistEq_world1`), its keystream head shifted 
 it does not read dropped. World 0's draws with a fresh start are that form as well
 (`evalDistEq_world0`): the block handed on is fresh, the keystream's head is shifted, the
 filler after the relay becomes a longer prefix of a uniform filler, and the draws are put in
-the common order. For that the shared games take the relay's decryption as a function, and world 1 hands on
+the common order. For that the shared games take the relay's decryption as a function, and world 1
+hands on
 one block. World 0 is instantiated: what it does with a fresh start, on a draw, is the shared
 game with a sender's packet after the relay (`backPost0_tailRun`), and after the shared draws
 its own draws are the common form (`backH`, `back0F_draws`), when the reply's header builds.
@@ -1236,9 +1243,11 @@ cipher, keystream generator, and the draws those steps do not cover), the advant
 one encryption at the exit, the advantage in `dropGame`, and the event chances above. What
 this does not give: the `swapPair` term is not bounded (the comparison at the honest sender is
 not started for NIKE Sphinx), the event chances are not bounded, and `keyGame` and `dropGame`
-are games on our NIKE and KDF, not reduced to a Diffie-Hellman assumption. The split of the draws and the comparison itself are
+are games on our NIKE and KDF, not reduced to a Diffie-Hellman assumption. The split of the draws
+and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
-one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
+one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU←
+uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
 onion's block at the relay (`backViewTAt_exit`); on the backward path the sender encrypts
 nothing under it and the world does not read it (`backViewTAt_back`), so the block is one the
