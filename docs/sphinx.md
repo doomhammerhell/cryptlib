@@ -1497,10 +1497,13 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    world (`tailFrontWT_real`, from `tail_splice` and `nextOfStream_eq_layerFn`). The
    adversary on `dropGame` is `tailFrontDropAdv`, and the hybrid's game from a uniform
    keystream is that game's side with the sender's own secret
-   (`tailFrontIdeal_evalDistEq_drop`). Left for a step: the side with a fresh secret against
-   the hybrid with the role handled. There the shown layer is the first layer over the rest
-   of the path from the fresh secret, with the filler followed by the front of the padding
-   as its filler (`layerHdr_drop`, `frontPad`); the front of the padding is the keystream's
+   (`tailFrontIdeal_evalDistEq_drop`). With a fresh secret after the relay the shown layer is
+   the first layer
+   of an onion over the rest of the path from that secret, when the middle world's onion
+   builds and its filler is the forward path's filler followed by the front of the padding
+   (`tailFrontWT_fresh`, from `layerHdr_spliceAt_route`, `layer_zero_pktFn`,
+   `tailFrontTail_keys` and `encTrace_shift`). Left for a step: the distribution of that
+   filler; the front of the padding is the keystream's
    tail masked by the other hops' keystreams, so exchanging the keystream's tail with the
    middle of a filler draw, masked, is a bijection that carries one game to the other. Two
    points on the step, the first already used. First, the key game needs a place
