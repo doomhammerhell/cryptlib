@@ -2200,6 +2200,169 @@ theorem backExit_le (names : Role → Name) (A : (Protocols.RSOR.backwardWith (r
         true]).toReal _).trans
       (add_le_add le_rfl hI)))
 
+set_option maxHeartbeats 4000000 in
+/-- The game of the fresh-start step that plays world 1 at the exit is, after the shared draws,
+the hybrid for the exit case. -/
+theorem back0E_mid (names : Role → Name) (A : (Protocols.RSOR.backwardWith (replySwap nike cipher
+    macS kdfS streamS geom hvalid hmactag h16)).Adversary) :
+    back0E nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS
+        streamS geom hvalid hmactag h16) names A (backE1 nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) =ᵈ
+        ((propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+        h16)) .relay names Unit (pure ()) A) >>= backExitMid nike cipher macS kdfS streamS geom
+        hvalid hmactag h16) := by
+  unfold back0E
+  refine (propDrawOf_set nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike
+      cipher macS kdfS streamS geom hvalid hmactag h16) names A (backDraw0 nike geom) _).trans
+    (EvalDistEq.bind_right _ fun D0 => ?_)
+  unfold backExitMid
+  by_cases hp : D0.c.pos.val = 0
+  · rw [ite_eq_left hp]
+    refine EvalDistEq.trans (EvalDistEq.bind_right _ fun o => EvalDistEq.bind_right _ fun U =>
+        EvalDistEq.bind_right _ fun km => EvalDistEq.bind_right _ fun u => EvalDistEq.bind_right _
+        fun v => EvalDistEq.bind_right _ fun seed => Eq.mpr (congrArg (· =ᵈ _) (ite_pos_inst _ hp))
+        EvalDistEq.rfl) ?_
+    exact (EvalDistEq.bind_right _ fun o => (EvalDistEq.bind_right _ fun U =>
+        (EvalDistEq.bind_right _ fun km => (EvalDistEq.bind_right _ fun u => (EvalDistEq.bind_right
+        _ fun v => OracleComp.EvalDistEq.bind_const _ (back1Inner nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)
+        D0)).trans
+      (OracleComp.EvalDistEq.bind_const _ (back1Inner nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16) D0))).trans
+      (OracleComp.EvalDistEq.bind_const _ (back1Inner nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16) D0))).trans
+      (OracleComp.EvalDistEq.bind_const _ (back1Inner nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16) D0))).trans
+      (OracleComp.EvalDistEq.bind_const _ (back1Inner nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16) D0))).trans
+      (OracleComp.EvalDistEq.bind_const _ (back1Inner nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16) D0))
+  · rw [ite_eq_right hp]
+    refine EvalDistEq.trans (EvalDistEq.bind_right _ fun o => EvalDistEq.bind_right _ fun U =>
+        EvalDistEq.bind_right _ fun km => EvalDistEq.bind_right _ fun u => EvalDistEq.bind_right _
+        fun v => EvalDistEq.bind_right _ fun seed => Eq.mpr (congrArg (· =ᵈ _) (ite_neg_inst _ hp))
+        EvalDistEq.rfl) ?_
+    unfold back0Inner
+    refine EvalDistEq.trans (EvalDistEq.bind_right _ fun o => OracleComp.EvalDistEq.bind_bind_swap
+        _ _ _) ?_
+    refine EvalDistEq.trans (EvalDistEq.bind_right _ fun o => EvalDistEq.bind_right _ fun km =>
+        OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+    refine EvalDistEq.trans (EvalDistEq.bind_right _ fun o => EvalDistEq.bind_right _ fun km =>
+        EvalDistEq.bind_right _ fun u => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+    refine EvalDistEq.trans (EvalDistEq.bind_right _ fun o => EvalDistEq.bind_right _ fun km =>
+        EvalDistEq.bind_right _ fun u => EvalDistEq.bind_right _ fun v =>
+        OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+    refine EvalDistEq.trans (EvalDistEq.bind_right _ fun o => EvalDistEq.bind_right _ fun km =>
+        OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+    refine EvalDistEq.trans (EvalDistEq.bind_right _ fun o => OracleComp.EvalDistEq.bind_bind_swap
+        _ _ _) ?_
+    refine EvalDistEq.trans (EvalDistEq.bind_right _ fun o => EvalDistEq.bind_right _ fun v =>
+        EvalDistEq.bind_right _ fun km => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+    exact EvalDistEq.rfl
+
+set_option maxHeartbeats 4000000 in
+/-- **The two worlds from a uniform keystream.** World 0 and world 1 with the onion built like
+a reply layer, each played from a uniform header keystream at the honest relay, differ by at
+most: at the exit, the advantage against one encryption and the chances of draws that are not
+good; for the fresh start after the relay, the advantage in `dropGame` and the chance that the
+reply's header does not build from the relay's layer on; and on the backward path, the chance
+that the reply's header does not build and the chance that it builds and the onion sent on
+does not. -/
+theorem backUniform_le (names : Role → Name) (A : (Protocols.RSOR.backwardWith (replySwap nike
+    cipher macS kdfS streamS geom hvalid hmactag h16)).Adversary) :
+    |(Pr{let b ← (PRGScheme.prgIdealExperiment (propStreamAdv nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS
+        geom hvalid hmactag h16)) .relay names _ (backDraw0 nike geom) A (propStrRun nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith (replySwap nike
+        cipher macS kdfS streamS geom hvalid hmactag h16)) .relay names (backPlace nike cipher macS
+        kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid
+        hmactag h16) names) A (backMS0 nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) (backPlainS0 nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom
+        hvalid hmactag h16)) (backViewS0 nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)))))}[b = true]).toReal -
+        (Pr{let b ← (PRGScheme.prgIdealExperiment (propStreamAdv nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS
+        geom hvalid hmactag h16)) .relay names _ (swapDraw nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) A
+        (propStrRun nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+        h16)) .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16) names) A (backMS1 nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS
+        geom hvalid hmactag h16)) (backPlainS1 nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)) (backViewS1 nike
+        cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS
+        geom hvalid hmactag h16)))))}[b = true]).toReal|
+    ≤ ((Pr{let z ← ((propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+        h16)) .relay names Unit (pure ()) A) >>= fun D0 => (fun p => (D0, p)) <$> (do
+          let o ← backDraw0 nike geom
+          let v ← $ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
+          pure (o, v)))}[z.1.c.pos.val = 0
+        ∧ ¬ backGoodX nike cipher macS kdfS streamS geom z.1.c.req z.2.1.1 z.2.2]).toReal
+        + (|(Pr{let b ← (Primitives.WideBlockCipher.oneEncExp cipher (geom.payloadTagLength +
+            geom.forwardPayloadLength) (backExitAdv nike cipher macS kdfS streamS geom hvalid
+            hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16) names A)
+            true)}[b = true]).toReal
+            - (Pr{let b ← (Primitives.WideBlockCipher.oneEncExp cipher (geom.payloadTagLength +
+                geom.forwardPayloadLength) (backExitAdv nike cipher macS kdfS streamS geom hvalid
+                hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16) names
+                A) false)}[b = true]).toReal|
+          + (Pr{let z ← ((propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+              (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid
+              hmactag h16)) .relay names Unit (pure ()) A) >>= fun D0 => (fun p => (D0, p)) <$> (do
+          let o ← swapDraw nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike
+              cipher macS kdfS streamS geom hvalid hmactag h16)
+          let v ← $ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
+          pure (o, v)))}[z.1.c.pos.val = 0
+        ∧ ¬ (backGoodX nike cipher macS kdfS streamS geom z.1.c.req z.2.1.1 z.2.2 ∧ ∃ x0,
+            RSOR.layer nike cipher macS kdfS streamS geom
+          (RSOR.path nike z.1.c.req.back [.surbReply z.2.1.2.1.2.2.2]) z.2.1.2.1.1
+              (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray) 0
+            = Except.ok x0)]).toReal))
+      + (((Pr{let D ← (propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+          h16)) .relay names _ (backDraw0 nike geom) A)}[backBadT nike cipher macS kdfS streamS
+          geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16)
+            D]).toReal
+          + dropAdvantage kdfS (backDropAdv nike cipher macS kdfS streamS geom hvalid hmactag h16
+              (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16) names A (backE1
+              nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS
+              kdfS streamS geom hvalid hmactag h16))))
+        + ((Pr{let D0 ← (propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid
+            hmactag h16)) .relay names Unit (pure ()) A)}[¬ D0.c.pos.val = 0 ∧ ¬ pathBuilds geom
+            (RSOR.path nike
+              D0.c.req.back [.surbReply default]) 1]).toReal
+          + (Pr{let D ← (propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+              (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid
+              hmactag h16)) .relay names _ (swapDraw nike cipher macS kdfS streamS geom hvalid
+              hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag h16))
+              A)}[backBadS nike cipher macS kdfS streamS geom hvalid hmactag h16
+              D]).toReal)) := by
+  have hX := backExit_le nike cipher macS kdfS streamS geom hvalid hmactag h16 names A
+  have hD := back0E_sub_back0F_le nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap
+      nike cipher macS kdfS streamS geom hvalid hmactag h16) names A (backE1 nike cipher macS kdfS
+      streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+      h16))
+  have hB := back0F_sub_back1_le nike cipher macS kdfS streamS geom hvalid hmactag h16 names A
+  rw [(back0E_mid nike cipher macS kdfS streamS geom hvalid hmactag h16 names A) (fun b => b =
+      true)] at hD
+  rw [(back0_pre nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS
+      kdfS streamS geom hvalid hmactag h16) names A) (fun b => b = true)]
+  exact (abs_sub_le _ (Pr{let b ← ((propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag
+      h16 (Protocols.RSOR.backwardWith (replySwap nike cipher macS kdfS streamS geom hvalid hmactag
+      h16)) .relay names Unit (pure ()) A) >>= backExitMid nike cipher macS kdfS streamS geom
+      hvalid hmactag h16)}[b = true]).toReal _).trans
+    (add_le_add hX ((abs_sub_le _
+      (Pr{let b ← (back0F nike cipher macS kdfS streamS geom hvalid hmactag h16 (replySwap nike
+          cipher macS kdfS streamS geom hvalid hmactag h16) names A (backE1 nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom hvalid
+          hmactag h16)))}[b = true]).toReal _).trans
+      (add_le_add hD hB)))
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx

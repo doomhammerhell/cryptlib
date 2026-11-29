@@ -1220,9 +1220,14 @@ world 0 played from a uniform keystream differs from the hybrid that plays world
 (`backExitMid`) by at most the advantage of `backExitAdv` against one encryption
 (`Primitives.WideBlockCipher.oneEncExp`), the chance that the relay is the exit and world 0's
 draws are not good, and the chance that it is the exit and world 1's draws are not good or the
-onion sent on does not build. Neither chance is bounded. Still to do: this joined with the
-fresh start and the backward path into the distance between the two worlds from a uniform
-keystream. The split of the draws and the comparison itself are
+onion sent on does not build. Neither chance is bounded. The game of the fresh-start step
+that plays world 1 at the exit is that hybrid (`back0E_mid`), so the three steps join
+(`backUniform_le`): **the two worlds from a uniform keystream**, world 0 and world 1 with the
+onion built like a reply layer, differ by at most the exit's terms, the fresh start's
+(`dropAdvantage` and the chance that the reply's header does not build from the relay's layer
+on), and the backward path's two event chances. This is the distance
+`backwardUnlinkable_le_split` leaves; it is not yet put into that statement, and the
+comparison at the honest sender (the first term there) is not started for NIKE Sphinx. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
