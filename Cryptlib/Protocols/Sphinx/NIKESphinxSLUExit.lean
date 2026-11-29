@@ -312,6 +312,128 @@ theorem onionOfStream_last_hdr (q : RSOR.Request nike geom) (r : RSOR.Randomness
       (pathBuilds_route nike geom q.fwd _ hT _) hM ((Util.Bytes.size_ofVector _).trans hmactag)]
   rfl
 
+include hvalid hmactag h16 in
+set_option maxHeartbeats 1000000 in
+/-- **Every layer of a sender's header-only packet builds and has at least a header's length**,
+when the packet builds. -/
+theorem layer_hdr_le (R : Protocols.RSOR.Route geom.nrHops Name (RSOR.Key nike))
+    (last : List RoutingCommand) (d : RSOR.Draw nike geom) (i : ℕ) (hi : i < R.hops.length)
+    (x0 : ByteArray) (hx0 : RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike R last) d
+        (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray) 0 = .ok x0) :
+    ∃ pkt, RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike R last) d
+        (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray) i = .ok pkt
+      ∧ geom.headerLength ≤ pkt.size := by
+  obtain ⟨hnnh, hper, hrouting, hhdr, -⟩ := id hvalid
+  have hsz := RSOR.path_size nike R last
+  have hpn : (RSOR.path nike R last).size ≤ geom.nrHops := by
+    rw [hsz]
+    exact R.length_le
+  have hpos : 0 < (RSOR.path nike R last).size := by
+    rw [hsz]
+    exact Nat.zero_lt_of_lt hi
+  have hi' : i < (RSOR.path nike R last).size := by
+    rw [hsz]
+    exact hi
+  have hmul : (geom.nrHops - (RSOR.path nike R last).size) * geom.perHopRoutingInfoLength
+      ≤ geom.routingInfoLength := by
+    rw [hrouting, Nat.mul_comm geom.perHopRoutingInfoLength]
+    exact Nat.mul_le_mul_right _ (Nat.sub_le _ _)
+  have hfill : (RSOR.filler nike geom (RSOR.path nike R last) d).size = (geom.nrHops - (RSOR.path
+      nike R last).size) * geom.perHopRoutingInfoLength := by
+    unfold RSOR.filler
+    rw [ByteArray.size_extract, Util.Bytes.size_ofVector]
+    omega
+  have hks : ∀ m, ((keysKs geom streamS (RSOR.hopKeys nike kdfS (RSOR.clientKey nike geom d)
+      (RSOR.path nike R last) (RSOR.path nike R last).size).toArray) m).size =
+      (geom.routingInfoLength + geom.perHopRoutingInfoLength) := fun m => streamS.keystream_size _
+      _ _
+  have htag : ∀ (m : ℕ) (y : ByteArray), ((keysTag macS (RSOR.hopKeys nike kdfS (RSOR.clientKey
+      nike geom d) (RSOR.path nike R last) (RSOR.path nike R last).size).toArray) m y).size =
+      macLength := fun m y =>
+    (Util.Bytes.size_ofVector _).trans hmactag
+  have hge : ((groupElem nike (RSOR.clientKey nike geom d) (RSOR.hopKeys nike kdfS (RSOR.clientKey
+      nike geom d) (RSOR.path nike R last) (RSOR.path nike R last).size).toArray) 0).size =
+      nike.publicKeySize := Util.Bytes.size_ofVector _
+  have hcmd : ∀ m, m + 1 < (RSOR.path nike R last).size → (RSOR.path nike R last)[m]!.commands = []
+      := fun m hm => by
+    have hm1 : m + 1 < R.hops.length := by
+      rw [hsz] at hm
+      exact hm
+    have hm0 : m < R.hops.length := by omega
+    rw [RSOR.path_getElem! nike _ _ m hm0]
+    exact ite_eq_right (by omega)
+  have hz : (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray).size =
+      geom.forwardPayloadLength := Array.size_replicate
+  have hzt : (⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray).size = geom.payloadTagLength
+      := Array.size_replicate
+  have hK : i ≤ (RSOR.hopKeys nike kdfS (RSOR.clientKey nike geom d) (RSOR.path nike R last)
+      (RSOR.path nike R last).size).length := by
+    rw [← hopKeysWith_hopKey nike kdfS (RSOR.clientKey nike geom d) (RSOR.path nike R last) 0
+        (RSOR.path nike R last).size, hopKeysWith_length]
+    exact le_of_lt hi'
+  have hp := layer_zero_pktFn nike cipher macS kdfS streamS geom (RSOR.path nike R last) d
+      (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray) x0 hx0
+    (RSOR.path_keys nike R last)
+  unfold nikePktFn at hp
+  rw [ite_eq_left hz] at hp
+  cases hs : nikeHdrTrace geom (keysKs geom streamS (RSOR.hopKeys nike kdfS (RSOR.clientKey nike
+      geom d) (RSOR.path nike R last) (RSOR.path nike R last).size).toArray) (keysTag macS
+      (RSOR.hopKeys nike kdfS (RSOR.clientKey nike geom d) (RSOR.path nike R last) (RSOR.path nike
+      R last).size).toArray) (groupElem nike (RSOR.clientKey nike geom d) (RSOR.hopKeys nike kdfS
+      (RSOR.clientKey nike geom d) (RSOR.path nike R last) (RSOR.path nike R last).size).toArray)
+      (RSOR.filler nike geom (RSOR.path nike R last) d) (RSOR.path nike R last) (RSOR.path nike R
+      last).size with
+  | none =>
+    rw [hs] at hp
+    cases hp
+  | some s =>
+    rw [hs] at hp
+    have hH := hdr_size geom nike.publicKeySize _ _ _ _ _ hnnh (by omega) hrouting hpn hpos hfill
+      htag hge s hs
+    have hE : 0 < ((List.range' 0 (RSOR.path nike R last).size).foldl
+        (fun b iRev => keysEnc cipher (RSOR.hopKeys nike kdfS (RSOR.clientKey nike geom d)
+            (RSOR.path nike R last) (RSOR.path nike R last).size).toArray ((RSOR.path nike R
+            last).size - 1 - iRev) b)
+        ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray) ++ (⟨Array.replicate
+            geom.forwardPayloadLength 0⟩ : ByteArray))).size := by
+      have e := encTrace_keysEnc_size cipher (RSOR.hopKeys nike kdfS (RSOR.clientKey nike geom d)
+          (RSOR.path nike R last) (RSOR.path nike R last).size).toArray (RSOR.path nike R
+          last).size ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray) ++ (⟨Array.replicate
+          geom.forwardPayloadLength 0⟩ : ByteArray)) (RSOR.path nike R last).size
+      unfold encTrace at e
+      rw [e, ByteArray.size_append, hzt, hz]
+      omega
+    obtain ⟨P1, -, e1, s1⟩ := peels_append_hdr nike cipher streamS geom (RSOR.hopKeys nike kdfS
+        (RSOR.clientKey nike geom d) (RSOR.path nike R last) (RSOR.path nike R last).size) _ _ hH
+        hE i hK
+    refine ⟨peels nike cipher streamS geom (RSOR.hopKeys nike kdfS (RSOR.clientKey nike geom d)
+        (RSOR.path nike R last) (RSOR.path nike R last).size) i x0, ?_, ?_⟩
+    · rw [layer_peels nike cipher macS kdfS streamS geom _ _ _ i (RSOR.path nike R last).size
+        (le_of_lt hi'), hx0]
+      rfl
+    · have had : adLength = 2 := rfl
+      rw [← Option.some.inj hp, e1, ByteArray.size_append, s1, hhdr]
+      omega
+
+include hvalid hmactag h16 in
+/-- **The header of a reply's layer is the header of the layer of the SURB's packet**, when
+that packet builds; a default header when it does not build is not excluded by the
+hypothesis, which asks that it build. -/
+theorem formBack_hdr (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom) (m : Msg geom)
+    (j : Fin q.back.hops.length) (x0 : ByteArray)
+    (hx0 : RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike q.back
+        [.surbReply r.2.2.2]) r.2.1 (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray) 0 =
+            .ok x0) :
+    (RSOR.formBack nike cipher macS kdfS streamS geom q r m j).1
+      = (match RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike q.back
+          [.surbReply r.2.2.2]) r.2.1 (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray) j
+              with
+        | .ok pkt => (split geom pkt).1
+        | .error _ => (default : Onion geom).1) := by
+  obtain ⟨pkt, hpkt, hsz⟩ := layer_hdr_le nike cipher macS kdfS streamS geom hvalid hmactag h16
+    q.back [.surbReply r.2.2.2] r.2.1 j j.isLt x0 hx0
+  rw [formBack_fst nike cipher macS kdfS streamS geom q r m j pkt hpkt hsz, hpkt]
+
 variable (W : Protocols.RSOR.BackSwap (sphinx nike cipher macS kdfS streamS geom hvalid hmactag
   h16))
 

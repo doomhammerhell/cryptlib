@@ -1191,8 +1191,13 @@ has an oracle form (`backExitOracle`): the relay asks an oracle for its one encr
 with the oracle answering one block by a function it is the game with that function
 (`backExitOracle_once`, from the general `Protocols.RSOR.viaEnc_once`), since after the
 adversary's first phase the log is well-formed and holds no onion twice (`backDraw_log`).
-Still to do there: the adversary against one encryption, the two encrypt-once games on the
-draws, and the draws that are not good. The split of the draws and the comparison itself are
+For the headers world 0 replies with and refuses: every layer of a sender's header-only
+packet builds and has at least a header's length when the packet builds (`layer_hdr_le`; its
+proof repeats the first half of `layer_fst_closed`'s and the two could share it), so the
+header of a reply's layer is the header of that layer of the SURB's packet (`formBack_hdr`),
+which reads the backward path's draw and the reply's ID only, as the onion sent on in world 1
+does. Still to do there: the adversary against one encryption, the two encrypt-once games on
+the draws, and the draws that are not good. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
