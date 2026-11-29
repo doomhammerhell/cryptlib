@@ -1464,8 +1464,11 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    (`tailFront_play_evalDistEq`). For the steps after it, the layer after a hop, its keystream
    given, reads that hop's keys through its blinding factor only (`nextOfStream_keys`, from
    `nextOfStream_eq_layerFn`, `layerHdr_congr_tail` and `encTrace_congr`): not its MAC key
-   and not its payload key. The MAC, keystream and fresh-start steps themselves are not
-   started. Two points on the step, the first already used. First, the key game needs a place
+   and not its payload key. So the hybrid's view with the relay's keys replaced reads them
+   through its header keystream and its blinding seed only (`tailFrontView_stream`, with the
+   keystream form `tailFrontViewU`, from `onionOfKeys_succ`, `keysHdr_size` and
+   `hopKeysWith_congr`). The MAC, keystream and fresh-start steps themselves are not
+   started; with this lemma the first two are the general steps of `NIKESphinxPay.lean`. Two points on the step, the first already used. First, the key game needs a place
    for the
    role's key on every challenge, also when the hop before the shown layer has the other role
    or there is none: there the two hybrids show the same world, and the place can be a path of
