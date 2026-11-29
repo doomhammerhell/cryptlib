@@ -1426,8 +1426,13 @@ relay. When the relay is the last backward hop the two paths end at the same hop
 lemma for that case is used (`lastHdr_shift`, now for different key functions on the two
 paths). The hops up to the relay have the same keys on both paths (`tbK_front`, `tb_front`,
 with the short forms `tbK`, `tbKs`, `tbTg`, `tbGe`; the elements are stated from the base
-element, so that no comparison of the two key lists is left to the checker). The views, the
-run and the draws for this comparison are not started. The
+element, so that no comparison of the two key lists is left to the checker). The views
+follow (`tailBackView_shift`): the world of the request with the whole backward path, at the
+shifted keystream, has the bytes under the relay's tag and the view of the world of the
+request with the cut path. Both worlds are written in one closed form (`tbWorld`, with
+`tailBackMS_mid`, `tailBackMS_cut`, `tailBackViewS_mid`, `tailBackViewS_cut`,
+`backHdrBytes_some`); the payload carries the same reply block, since the two backward paths
+have the same first hop. The run and the draws for this comparison are not started. The
 plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
 of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
