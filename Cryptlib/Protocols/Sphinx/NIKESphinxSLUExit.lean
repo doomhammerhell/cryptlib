@@ -1703,6 +1703,82 @@ def backEX {names : Role → Name} {A : (Protocols.RSOR.backwardWith W).Adversar
     (backHdrOf nike cipher macS kdfS streamS geom D0.c.req d sid (D0.c.req.back.hops.length - 1))
     (backHdrOf nike cipher macS kdfS streamS geom D0.c.req d sid 0) enc
 
+/-- **The adversary against one encryption.** It makes the shared draws. When the relay is the
+exit it draws what the exit game reads besides the encryption and plays that game through its
+oracle; when the relay is on the backward path it plays world 0 and asks nothing. -/
+def backExitAdv (names : Role → Name) (A : (Protocols.RSOR.backwardWith W).Adversary) :
+    ProbComp (OracleComp (Primitives.WideBlockCipher.decSpec (geom.payloadTagLength +
+        geom.forwardPayloadLength)) Bool) :=
+  (propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W)
+      .relay names Unit (pure ()) A) >>= fun D0 =>
+    if D0.c.pos.val = 0 then do
+      let f ← $ᵗ (RSOR.Draw nike geom)
+      let d ← $ᵗ (RSOR.Draw nike geom)
+      let sid ← $ᵗ (Vector UInt8 16)
+      let km ← $ᵗ (Vector UInt8 32)
+      let seed ← $ᵗ (Vector UInt8 32)
+      let u ← $ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
+      let U ← $ᵗ (KEMSphinx.Keystream geom)
+      pure (backExitOracle nike cipher macS kdfS streamS geom hvalid hmactag h16 W ((km, seed, D0)
+          : PropStrX nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names Unit A) f U u
+        (backHdrOf nike cipher macS kdfS streamS geom D0.c.req d sid (D0.c.req.back.hops.length -
+            1))
+        (backHdrOf nike cipher macS kdfS streamS geom D0.c.req d sid 0))
+    else back0Inner nike cipher macS kdfS streamS geom hvalid hmactag h16 W D0 >>= fun b => pure
+        (pure b)
+
+set_option maxHeartbeats 4000000 in
+/-- **The encrypt-once game for that adversary**: after the shared draws, the exit game with
+the cipher under a uniform key and IV, or with a uniform block, for the encryption when the
+relay is the exit, and world 0 when it is on the backward path. -/
+theorem oneEnc_backExitAdv (names : Role → Name) (A : (Protocols.RSOR.backwardWith W).Adversary) (b
+    : Bool) :
+    Primitives.WideBlockCipher.oneEncExp cipher (geom.payloadTagLength + geom.forwardPayloadLength)
+        (backExitAdv nike cipher macS kdfS streamS geom hvalid hmactag h16 W names A) b
+      =ᵈ ((propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names Unit (pure ()) A) >>= fun D0 =>
+        if D0.c.pos.val = 0 then do
+          let k ← $ᵗ (Vector UInt8 48)
+          let iv ← $ᵗ (Vector UInt8 16)
+          let g ← $ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
+          let f ← $ᵗ (RSOR.Draw nike geom)
+          let d ← $ᵗ (RSOR.Draw nike geom)
+          let sid ← $ᵗ (Vector UInt8 16)
+          let km ← $ᵗ (Vector UInt8 32)
+          let seed ← $ᵗ (Vector UInt8 32)
+          let u ← $ᵗ (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
+          let U ← $ᵗ (KEMSphinx.Keystream geom)
+          backEX nike cipher macS kdfS streamS geom hvalid hmactag h16 W D0 km seed f U u d sid
+              (fun x =>
+            if b then Util.Bytes.toVecN (geom.payloadTagLength + geom.forwardPayloadLength)
+                (cipher.encrypt k.toArray (Util.Bytes.ofVector iv)
+              (Util.Bytes.ofVector x)) else g)
+        else back0Inner nike cipher macS kdfS streamS geom hvalid hmactag h16 W D0) := by
+  unfold Primitives.WideBlockCipher.oneEncExp backExitAdv
+  simp only [bind_assoc]
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun k => EvalDistEq.bind_right _ fun iv =>
+    OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun k =>
+    OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine OracleComp.EvalDistEq.bind_congr_of_support _ fun D0 hD0 => ?_
+  obtain ⟨hw, hn⟩ := backDraw_log nike cipher macS kdfS streamS geom hvalid hmactag h16 W names A
+      Unit (pure ()) D0 hD0
+  by_cases hp : D0.c.pos.val = 0
+  · simp only [hp, ↓reduceIte, bind_assoc, pure_bind]
+    exact EvalDistEq.bind_right _ fun k => EvalDistEq.bind_right _ fun iv => EvalDistEq.bind_right
+        _ fun g => EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
+        EvalDistEq.bind_right _ fun sid => EvalDistEq.bind_right _ fun km => EvalDistEq.bind_right
+        _ fun seed => EvalDistEq.bind_right _ fun u => EvalDistEq.bind_right _ fun U => Eq.mpr
+        (congrArg (· =ᵈ _) (backExitOracle_once nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 W ((km, seed, D0) : PropStrX nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names Unit A) f U u _ _ _ hw hn)) EvalDistEq.rfl
+  · simp only [hp, ↓reduceIte, bind_assoc, pure_bind, simulateQ_pure, StateT.run'_eq,
+      StateT.run_pure, map_pure, bind_pure]
+    exact (OracleComp.EvalDistEq.bind_const _ _).trans
+      ((OracleComp.EvalDistEq.bind_const _ _).trans (OracleComp.EvalDistEq.bind_const _ _))
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx

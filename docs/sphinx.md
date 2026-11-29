@@ -1206,8 +1206,13 @@ argument (`NIKESphinxSLUDraws.lean`): a uniform string is its head and its tail 
 the exit are those of the encrypt-once game with the cipher (`evalDistEq_exit0`), and world 1's
 those of the encrypt-once game with a uniform block (`evalDistEq_exit1`). World 0 played from
 a uniform keystream is the shared draws and then its own (`back0Inner`, `back0_pre`), and
-`backEX` is the exit game after the shared draws. Still to do there: the adversary against one
-encryption, these lemmas instantiated with the exit game, and the draws that are not good. The split of the draws and the comparison itself are
+`backEX` is the exit game after the shared draws. The adversary against one encryption
+(`backExitAdv`) makes the shared draws, at the exit draws what the exit game reads besides the
+encryption and plays it through its oracle, and on the backward path plays world 0; its
+encrypt-once game is, after the shared draws, the exit game with the cipher under a uniform
+key and IV, or with a uniform block, at the exit, and world 0 on the backward path
+(`oneEnc_backExitAdv`). Still to do there: world 0 against the game with the cipher and world
+1 against the game with a uniform block, on their draws, off the draws that are not good. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
