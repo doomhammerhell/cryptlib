@@ -1446,11 +1446,17 @@ path of the end of a reply's path (`replyOf_join_reply`). The draws are done
 two games from a uniform keystream differ by at most the chance of a draw on which a reply
 header does not build. So the second half is bounded: **`tailSecond_le`**. The world in the
 middle and world 1 are told apart with at most the terms of `tailBack_le_stream` for each
-request and that chance. The first half is not started. The
+request and that chance. The first half is split into its two steps (below). The
 plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
 of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
-1. The first half, the relay before the shown layer (not started). In order:
+1. The first half, the relay before the shown layer (`NIKESphinxSTIFront.lean`). The hybrid
+   is defined (`tailDone`, `tailHybWorld`, `tailHyb`, with `tailHyb_all`,
+   `tailMidWorld_congr`, `tailWorld_zero`, `tailWorld_evalDistEq_tailHyb`), and the first half
+   is split through it (`tailFirst_le_steps`): at most the advantage in telling the hybrid with
+   the role `.relay` handled from the hybrid with both roles handled, and the advantage in
+   telling the hybrid with no role handled from the one with `.relay` handled. The step for
+   one role is not started. In order:
    - The hybrid over the relay's role, as for KEM Sphinx (`tailHyb`, `tailDone`, `tailRho` in
      `KEMSphinxSTI.lean`): the challenge lets that relay be `.relay` or `.back`, the key game
      fixes the role first, so the step is done once per role. When the shown layer is the
