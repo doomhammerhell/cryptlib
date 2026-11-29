@@ -1186,10 +1186,13 @@ randomness it reads the forward path's draw only. World 1 at the exit is that ga
 (`back1_exitRun`), and so is world 0 (`back0_exitRun`): the sender refuses the header of the
 reply's last layer, and the relay replies with the header of the reply's first layer and the
 encryption of the padded message under the SURB's payload key. Not yet ported: the two worlds'
-draws at the exit (the headers come from different draws that nothing else reads), the oracle
-form and that it asks once
-(`Protocols.RSOR.viaEnc_once` is general), that the rest of the game does not read the SURB's
-payload key, and the two encrypt-once games. The split of the draws and the comparison itself are
+draws at the exit (the headers come from different draws that nothing else reads). The game
+has an oracle form (`backExitOracle`): the relay asks an oracle for its one encryption, and
+with the oracle answering one block by a function it is the game with that function
+(`backExitOracle_once`, from the general `Protocols.RSOR.viaEnc_once`), since after the
+adversary's first phase the log is well-formed and holds no onion twice (`backDraw_log`).
+Still to do there: the adversary against one encryption, the two encrypt-once games on the
+draws, and the draws that are not good. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
