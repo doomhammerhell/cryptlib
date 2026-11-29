@@ -152,6 +152,7 @@ import Cryptlib.Protocols.Sphinx.NIKESphinxSLUDraws
 import Cryptlib.Protocols.Sphinx.NIKESphinxSLUJoin
 import Cryptlib.Protocols.Sphinx.NIKESphinxSLUExit
 import Cryptlib.Protocols.Sphinx.NIKESphinxSLUSender
+import Cryptlib.Protocols.Sphinx.NIKESphinxSTI
 import Cryptlib.Protocols.Sphinx.RelayMac
 import Cryptlib.Protocols.RSORPayload
 import Cryptlib.Protocols.Sphinx.Schemes
