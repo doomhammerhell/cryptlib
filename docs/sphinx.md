@@ -1455,8 +1455,14 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    `tailMidWorld_congr`, `tailWorld_zero`, `tailWorld_evalDistEq_tailHyb`), and the first half
    is split through it (`tailFirst_le_steps`): at most the advantage in telling the hybrid with
    the role `.relay` handled from the hybrid with both roles handled, and the advantage in
-   telling the hybrid with no role handled from the one with `.relay` handled. The step for
-   one role is not started. Two points for it. First, the key game needs a place for the
+   telling the hybrid with no role handled from the one with `.relay` handled. For one step
+   the key game at the relay is done (`tailFront_sub_keyGame_le`): a hybrid world is the key
+   game's real world, off the draws on which that relay still waits for its step and the
+   adversary's onion does not build (`tailFrontBad`). It rests on `tailRho`, `tailFrontOn`,
+   the place `tailFrontPlace`, the view `tailFrontView` with `tailFrontView_real`, the draws
+   `tailFrontDraw`, `tailFrontKey` with `evalDistEq_tailFrontKey`, and the hybrid as its draws
+   (`tailFront_play_evalDistEq`). The rest of the step is not started. Two points on it, the
+   first already used. First, the key game needs a place for the
    role's key on every challenge, also when the hop before the shown layer has the other role
    or there is none: there the two hybrids show the same world, and the place can be a path of
    one hop with the role's own key, with a view that does not read the keys. Second, the

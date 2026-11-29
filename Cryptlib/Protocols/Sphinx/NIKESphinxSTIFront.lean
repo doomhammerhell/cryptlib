@@ -246,6 +246,331 @@ theorem tailFirst_le_steps (names : Role → Name)
         Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
         hmactag h16 (fun ρ => ρ == .relay || ρ == .back) c) A)
 
+/-! ## One step of the hybrid: the key game at the relay before the shown layer -/
+
+/-- The hop before the shown layer is the honest relay with the role `ρ`. -/
+def tailRho {hon : Protocols.RSOR.Honest 𝒮} (ρ : Role) (c : Protocols.RSOR.TailChallenge hon) :
+    Prop :=
+  ∃ k, k + 1 = c.pos.val ∧ c.req.fwd.hops[k]? = some (hon ρ)
+
+/-- The relay `ρ` before the shown layer still waits for its step in the hybrid `dnv`: there
+the hybrid shows world 0, whose shown layer reads that relay's keys. -/
+def tailFrontOn (dnv : Role → Bool) (ρ : Role) {hon : Protocols.RSOR.Honest 𝒮} (c :
+    Protocols.RSOR.TailChallenge hon) : Prop :=
+  tailRho nike cipher macS kdfS streamS geom hvalid hmactag h16 ρ c ∧ ¬ tailDone nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 dnv c
+
+open Classical in
+/-- The challenger's randomness with the secret `d` on the forward path, where the relay `ρ`
+still waits for its step. -/
+noncomputable def tailFrontKey (dnv : Role → Bool) (ρ : Role) {hon : Protocols.RSOR.Honest 𝒮} (c :
+    Protocols.RSOR.TailChallenge hon) (r : (RSOR.Randomness nike geom))
+    (d : Vector UInt8 nike.privateKeySize) : (RSOR.Randomness nike geom) :=
+  if (tailFrontOn nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ c) then setKey r d
+      else r
+
+/-- Drawing the randomness and a secret, and putting the secret on the forward path there, is
+drawing the randomness. -/
+theorem evalDistEq_tailFrontKey {δ : Type} (dnv : Role → Bool) (ρ : Role) {hon :
+    Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon)
+    (K : (RSOR.Randomness nike geom) → ProbComp δ) :
+    (do
+      let r ← $ᵗ (RSOR.Randomness nike geom)
+      let d ← $ᵗ (Vector UInt8 nike.privateKeySize)
+      K (tailFrontKey nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ c r d)) =ᵈ ($ᵗ
+          (RSOR.Randomness nike geom) >>= K) := by
+  unfold tailFrontKey
+  by_cases h : (tailFrontOn nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ c)
+  · simp only [h, ite_true]
+    exact evalDistEq_setKey nike geom K
+  · simp only [h, ite_false]
+    exact EvalDistEq.bind_right _ fun r => OracleComp.EvalDistEq.bind_const _ (K r)
+
+open Classical in
+/-- The path whose keys the key game replaces for a step of the hybrid, and the relay's place
+on it: the forward path and the hop before the shown layer, where the relay `ρ` still waits for
+its step. Elsewhere the hybrid does not read that relay's keys, and the place is a path of one
+hop with the relay's own key. -/
+noncomputable def tailFrontPlace (dn : Role → Bool) (ρ : Role) (dnv : Role → Bool)
+    (names : Role → Name) {pk : RSOR.Key nike} (ch : PropCh nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)) ρ names pk) :
+    Array PathHop × ℕ :=
+  if (tailFrontOn nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ ch.c) then (RSOR.path
+      nike ch.c.req.fwd [], ch.c.pos.val - 1)
+  else (#[⟨default, Util.Bytes.ofVector (nike.encodePublicKey pk.1), []⟩], 0)
+
+open Classical in
+/-- **A hybrid world around the keys of the relay before the shown layer.** Where that relay
+still waits for its step the shown layer is the layer of the adversary's onion from the hop
+keys of the forward path; elsewhere the world does not read them. -/
+noncomputable def tailFrontView (dn : Role → Bool) (ρ : Role) (dnv : Role → Bool)
+    (names : Role → Name) {pk : RSOR.Key nike} (ch : PropCh nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)) ρ names pk)
+    (o : (RSOR.Randomness nike geom) × (RSOR.Draw nike geom)) (a : ByteArray) (ks : List HopKeys) :
+        Protocols.RSOR.World 𝒮 :=
+  if (tailFrontOn nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ ch.c) then
+    { onion := onionOfKeys nike cipher macS kdfS streamS geom ch.c.pos ch.c.req o.1 a ks
+      patch := (Protocols.RSOR.tailWorld (S := 𝒮) ch.c.req o.1 ch.c.pos ch.c.back).patch }
+  else tailHybWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ch.c o.1 o.2
+
+set_option maxHeartbeats 2000000 in
+/-- **On the sender's own keys, the view is the hybrid world**, from the randomness with the
+secret of the forward path replaced, when the adversary's onion builds. -/
+theorem tailFrontView_real (dn : Role → Bool) (ρ : Role) (dnv : Role → Bool)
+    (names : Role → Name) {pk : RSOR.Key nike} (ch : PropCh nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)) ρ names pk)
+    (o : (RSOR.Randomness nike geom) × (RSOR.Draw nike geom)) (d : Vector UInt8
+        nike.privateKeySize) (pkt : ByteArray)
+    (hon : (tailFrontOn nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ ch.c))
+    (h : RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike ch.c.req.fwd [.recipient
+        ch.c.req.receiver]) (setKey o.1 d).1
+      (RSOR.body nike macS kdfS streamS geom ch.c.req (setKey o.1 d)) 0 = .ok pkt) :
+    tailFrontView nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ dnv names ch o
+        (groupElem nike ((nike.decodePrivateKey d).getD default) (RSOR.hopKeys nike kdfS
+            ((nike.decodePrivateKey d).getD default) (RSOR.path nike ch.c.req.fwd [.recipient
+            ch.c.req.receiver]) (RSOR.path nike ch.c.req.fwd [.recipient
+            ch.c.req.receiver]).size).toArray 0)
+        (RSOR.hopKeys nike kdfS ((nike.decodePrivateKey d).getD default) (RSOR.path nike
+            ch.c.req.fwd [.recipient ch.c.req.receiver]) (RSOR.path nike ch.c.req.fwd [.recipient
+            ch.c.req.receiver]).size)
+      = tailHybWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ch.c (setKey o.1 d)
+          o.2 := by
+  unfold tailFrontView tailHybWorld
+  rw [ite_pos_inst _ hon, ite_neg_inst _ hon.2,
+    onionOfKeys_real nike cipher macS kdfS streamS geom ch.c.req o.1 d pkt ch.c.pos h]
+  rfl
+
+/-- The challenger's draws for a hybrid world: its randomness, and the forward draw of the
+world in the middle. -/
+def tailFrontDraw : ProbComp ((RSOR.Randomness nike geom) × (RSOR.Draw nike geom)) := do
+  let r ← $ᵗ (RSOR.Randomness nike geom)
+  let dm ← $ᵗ (RSOR.Draw nike geom)
+  return (r, dm)
+
+/-- The draws of a hybrid world that the exact step does not cover: the relay `ρ` still waits
+for its step, and the adversary's onion cannot be built. -/
+def tailFrontBad (dn : Role → Bool) (ρ : Role) (dnv : Role → Bool) {names : Role → Name}
+    {A : (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)).Adversary} (D : PropDraw nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)) ρ names ((RSOR.Randomness nike geom) × (RSOR.Draw nike geom)) A) : Prop :=
+  (tailFrontOn nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ D.c) ∧ ¬ ∃ pkt,
+      RSOR.layer nike cipher macS kdfS streamS geom (RSOR.path nike D.c.req.fwd [.recipient
+      D.c.req.receiver]) (setKey D.o.1 D.d).1
+    (RSOR.body nike macS kdfS streamS geom D.c.req (setKey D.o.1 D.d)) 0 = .ok pkt
+
+set_option maxHeartbeats 2000000 in
+/-- **A hybrid world as its draws**, with the secret of the forward path drawn apart where the
+relay `ρ` still waits for its step, and then the adversary's guess against the honest relays.
+The key pair drawn first is that relay's. -/
+theorem tailFront_play_evalDistEq (dn : Role → Bool) (ρ : Role) (dnv : Role → Bool) (b : Bool)
+    (hw : ∀ {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon),
+        (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)).world c b = tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv c)
+    (names : Role → Name) (A : (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)).Adversary) :
+    Protocols.RSOR.Property.play names A b
+      =ᵈ propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.tailPair
+          (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => tailHyb
+          nike cipher macS kdfS streamS geom hvalid hmactag h16 dn c) (fun {hon :
+          Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher
+          macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r == ρ) c)) ρ names _
+          (tailFrontDraw nike geom) A >>= fun D =>
+        (simulateQ (Protocols.RSOR.honest (honAt nike cipher macS kdfS streamS geom hvalid hmactag
+            h16 ρ names D.k.1 D.keys)
+            (fun h => if h = ρ then D.k.2 else (D.keys h).2)
+            (tailHybWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv D.c
+                (tailFrontKey nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ D.c D.o.1
+                D.d) D.o.2).patch)
+          (A.guess D.st
+            (tailHybWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv D.c
+                (tailFrontKey nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ D.c D.o.1
+                D.d) D.o.2).onion)).run'
+              D.log := by
+  refine (play_evalDistEq_honAt nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+      Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon)
+      => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r == ρ)
+      c)) ρ names A b).trans ?_
+  unfold Protocols.RSOR.Property.playFrom propDrawOf
+  simp only [bind_assoc, pure_bind]
+  refine EvalDistEq.bind_right _ fun k => EvalDistEq.bind_right _ fun k₁ =>
+    EvalDistEq.bind_right _ fun k₂ => EvalDistEq.bind_right _ fun out => ?_
+  have hcong : ∀ (m m' : ProbComp (Protocols.RSOR.World 𝒮))
+      (F : Protocols.RSOR.World 𝒮 → ProbComp Bool), m = m' → m >>= F =ᵈ m' >>= F :=
+    fun _ _ _ h => h ▸ EvalDistEq.rfl
+  refine (hcong _ _ _ (hw out.1.1)).trans ?_
+  unfold tailHyb tailFrontDraw
+  simp only [bind_assoc, pure_bind]
+  refine EvalDistEq.symm ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun r =>
+    OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  exact evalDistEq_tailFrontKey nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ out.1.1
+      fun r => $ᵗ (RSOR.Draw nike geom) >>= fun dm =>
+    (simulateQ (Protocols.RSOR.honest (honAt nike cipher macS kdfS streamS geom hvalid hmactag h16
+        ρ names k.1 (keysOf nike ρ k₁ k₂)) (fun h => if h = ρ then k.2 else ((keysOf nike ρ k₁ k₂)
+        h).2) (tailHybWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv out.1.1 r
+        dm).patch)
+      (A.guess out.1.2 (tailHybWorld nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv
+          out.1.1 r dm).onion)).run' out.2
+
+set_option maxHeartbeats 4000000 in
+/-- **A hybrid world is the key game's real world, off the bad draws.** -/
+theorem tailFront_sub_keyGame_le (dn : Role → Bool) (ρ : Role) (dnv : Role → Bool) (b : Bool)
+    (hw : ∀ {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge hon),
+        (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)).world c b = tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv c)
+    (names : Role → Name) (A : (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)).Adversary) :
+    |(Pr{let x ← Protocols.RSOR.Property.play names A b}[x = true]).toReal
+      - (Pr{let x ← (keyGame cipher macS kdfS streamS geom (propAdvOf nike cipher macS kdfS streamS
+          geom hvalid hmactag h16 (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c
+          : Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+          hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+          == ρ) c)) ρ names
+          (tailFrontPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ dnv names) _
+              (tailFrontDraw nike geom)
+          (tailFrontView nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ dnv names) A)
+              true)}[x = true]).toReal|
+    ≤ (Pr{let D ← (propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)) ρ names _ (tailFrontDraw nike geom) A)}[tailFrontBad
+        nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ dnv D]).toReal := by
+  have e1 := (tailFront_play_evalDistEq nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ
+      dnv b hw names A).prEvent_eq (fun x => x = true)
+  have e2 := (keyGame_true_evalDistEq nike cipher macS kdfS streamS geom hvalid hmactag h16 _ ρ
+      names (tailFrontPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ dnv names) _
+    (tailFrontDraw nike geom) (tailFrontView nike cipher macS kdfS streamS geom hvalid hmactag h16
+        dn ρ dnv names) A).prEvent_eq (fun x => x = true)
+  refine le_of_eq_of_le (congrArg₂ (fun a b : ENNReal => |a.toReal - b.toReal|) e1 e2) ?_
+  refine KEMSphinx.prEvent_bind_toReal_sub_le_of_bad _ _ _ (tailFrontBad nike cipher macS kdfS
+      streamS geom hvalid hmactag h16 dn ρ dnv)
+    (fun D hD => ?_) (fun x => x = true)
+  by_cases hon : (tailFrontOn nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ D.c)
+  · obtain ⟨pkt, hpkt⟩ := Classical.not_not.mp (fun h => hD ⟨hon, h⟩)
+    obtain ⟨k, hk, hhop⟩ := hon.1
+    have hkl : k < D.c.req.fwd.hops.length :=
+      lt_trans (Nat.lt_succ_self k) (lt_of_eq_of_lt hk D.c.pos.isLt)
+    have hkey : (D.c.req.fwd.hops[k]'hkl).key = D.k.1 := by
+      have h1 : D.c.req.fwd.hops[k]'hkl = honAt nike cipher macS kdfS streamS geom hvalid hmactag
+          h16 ρ names D.k.1 D.keys ρ :=
+        Option.some.inj ((List.getElem?_eq_getElem hkl).symm.trans hhop)
+      rw [h1]
+      exact ite_pos_inst _ rfl
+    have hpos1 : D.c.pos.val - 1 = k :=
+      (congrArg (· - 1) hk.symm).trans (Nat.add_sub_cancel k 1)
+    have hsz := RSOR.path_size nike D.c.req.fwd ([] : List RoutingCommand)
+    have hmod := modify_publicKey_self (RSOR.path nike D.c.req.fwd []) k
+      (Util.Bytes.ofVector (nike.encodePublicKey D.k.1.1))
+      (lt_of_lt_of_eq hkl hsz.symm) (by
+        rw [RSOR.path_getElem! nike _ _ _ hkl]
+        exact congrArg (fun key : RSOR.Key nike =>
+          Util.Bytes.ofVector (nike.encodePublicKey key.1)) hkey)
+    have hK : RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path nike
+        D.c.req.fwd []) (RSOR.path nike D.c.req.fwd []).size
+        = RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path nike
+            D.c.req.fwd [.recipient D.c.req.receiver]) (RSOR.path nike D.c.req.fwd [.recipient
+            D.c.req.receiver]).size :=
+      (congrArg (RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path nike
+          D.c.req.fwd [])) hsz).trans
+        ((hopKeys_congr_pub nike kdfS _ _ _ _ fun i hi =>
+          (congrArg PathHop.publicKey (RSOR.path_getElem! nike D.c.req.fwd [] i hi)).trans
+            (congrArg PathHop.publicKey (RSOR.path_getElem! nike D.c.req.fwd
+              [.recipient D.c.req.receiver] i hi)).symm).trans
+          (congrArg (RSOR.hopKeys nike kdfS ((nike.decodePrivateKey D.d).getD default) (RSOR.path
+              nike D.c.req.fwd [.recipient D.c.req.receiver])) (RSOR.path_size nike D.c.req.fwd
+            [.recipient D.c.req.receiver]).symm))
+    have hpl : tailFrontPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ dnv names
+        (⟨D.keys, D.c⟩ : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)) ρ names D.k.1) = ((RSOR.path nike D.c.req.fwd []), k) := by
+      unfold tailFrontPlace
+      rw [ite_pos_inst _ hon, hpos1]
+    have hkeyF : tailFrontKey nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ D.c D.o.1
+        D.d = setKey D.o.1 D.d := by
+      unfold tailFrontKey
+      exact ite_pos_inst _ hon
+    rw [hkeyF]
+    unfold propRealOf
+    simp only [hpl]
+    rw [hmod, hK]
+    refine Eq.trans ?_ (ite_eq_left (lt_of_lt_of_eq hkl hsz.symm)).symm
+    rw [tailFrontView_real nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ dnv names
+        (⟨D.keys, D.c⟩ : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)) ρ names D.k.1) D.o D.d pkt hon hpkt]
+  · have hview : ∀ (a : ByteArray) (ks : List HopKeys),
+        tailFrontView nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ dnv names
+            (⟨D.keys, D.c⟩ : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+            hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+            Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+            hmactag h16 (fun r => dn r || r == ρ) c)) ρ names D.k.1) D.o a ks = tailHybWorld nike
+            cipher macS kdfS streamS geom hvalid hmactag h16 dnv D.c D.o.1 D.o.2 :=
+      fun a ks => by
+        unfold tailFrontView
+        exact ite_neg_inst _ hon
+    have hkeyF : tailFrontKey nike cipher macS kdfS streamS geom hvalid hmactag h16 dnv ρ D.c D.o.1
+        D.d = D.o.1 := by
+      unfold tailFrontKey
+      exact ite_neg_inst _ hon
+    have hpl : tailFrontPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 dn ρ dnv names
+        (⟨D.keys, D.c⟩ : PropCh nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.tailPair (fun {hon : Protocols.RSOR.Honest 𝒮} (c :
+        Protocols.RSOR.TailChallenge hon) => tailHyb nike cipher macS kdfS streamS geom hvalid
+        hmactag h16 dn c) (fun {hon : Protocols.RSOR.Honest 𝒮} (c : Protocols.RSOR.TailChallenge
+        hon) => tailHyb nike cipher macS kdfS streamS geom hvalid hmactag h16 (fun r => dn r || r
+        == ρ) c)) ρ names D.k.1)
+        = (#[⟨default, Util.Bytes.ofVector (nike.encodePublicKey D.k.1.1), []⟩], 0) := by
+      unfold tailFrontPlace
+      exact ite_neg_inst _ hon
+    rw [hkeyF]
+    unfold propRealOf
+    simp only [hpl, hview]
+    exact (ite_eq_left (by simp)).symm
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx
