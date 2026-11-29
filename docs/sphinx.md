@@ -1264,7 +1264,10 @@ its last hop (`swapPlace`). Each world has its view around those keys (`swapFres
 the world, when the onion sent on builds (`swapFreshView_real`, `swapReplyView_real`). So
 each world is the key game's real world, up to the chance that the onion sent on does not
 build (`swapFresh_sub_keyGame_le`, `swapReply_sub_keyGame_le`, with the events `swapFreshBad`
-and `swapReplyBad`; the sender's key is at the last hop by `getLast?_drop_of_lt`). The MAC,
+and `swapReplyBad`; the sender's key is at the last hop by `getLast?_drop_of_lt`). Together
+(`swapPair_le_keyGame`, with `abs_sub_le_five`): the advantage in telling the two onions apart
+is at most those two chances, the key game advantage of each world's adversary, and the
+distance between the two key games with the sender's keys replaced. The MAC,
 payload cipher and keystream steps at the sender and the last-layer comparison are not
 started. The split of the draws
 and the comparison itself are

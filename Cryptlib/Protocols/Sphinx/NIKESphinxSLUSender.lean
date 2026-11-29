@@ -542,6 +542,62 @@ theorem swapReply_sub_keyGame_le (names : Role → Name) (A : (Protocols.RSOR.sw
       (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
       hmactag h16)) .sender names D.k.1) D.o D.d x0 hx0]
 
+omit nike cipher macS kdfS streamS geom hvalid hmactag h16 in
+/-- Two numbers are as far apart as each is from its own game, each game from its other world,
+and the two other worlds from each other. -/
+theorem abs_sub_le_five (p q a b a' b' : ℝ) :
+    |p - q| ≤ |p - a| + |q - b| + |a - a'| + |b - b'| + |a' - b'| := by
+  have t1 := abs_sub_le p a q
+  have t2 := abs_sub_le a a' q
+  have t3 := abs_sub_le a' b' q
+  have t4 := abs_sub_le b' b q
+  rw [abs_sub_comm b' b, abs_sub_comm b q] at t4
+  linarith
+
+/-- **The comparison at the sender with the sender's keys replaced.** The advantage in telling
+the fresh onion from the one built like a reply layer is at most the chance that either does
+not build, the advantage of each world's adversary in the key game, and the distance between
+the two key games with the sender's keys replaced. -/
+theorem swapPair_le_keyGame (names : Role → Name) (A : (Protocols.RSOR.swapPair
+    (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+    hmactag h16)).Adversary) :
+    ((Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS
+        streamS geom hvalid hmactag h16)).advantage names A).toReal
+      ≤ (Pr{let D ← (propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS
+          kdfS streamS geom hvalid hmactag h16)) .sender names _ (swapDraw nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 (Protocols.RSOR.freshSwap (S := 𝒮)))
+          A)}[swapFreshBad nike cipher macS kdfS streamS geom hvalid hmactag h16 D]).toReal
+        + (Pr{let D ← (propDrawOf nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.swapPair (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher
+            macS kdfS streamS geom hvalid hmactag h16)) .sender names _ (swapDraw nike cipher macS
+            kdfS streamS geom hvalid hmactag h16 (replySwap nike cipher macS kdfS streamS geom
+            hvalid hmactag h16))
+          A)}[swapReplyBad nike cipher macS kdfS streamS geom hvalid hmactag h16 D]).toReal
+        + keyAdvantage cipher macS kdfS streamS geom (swapFreshAdv nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 names A)
+        + keyAdvantage cipher macS kdfS streamS geom (swapReplyAdv nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 names A)
+        + |(Pr{let x ← (keyGame cipher macS kdfS streamS geom (swapFreshAdv nike cipher macS kdfS
+            streamS geom hvalid hmactag h16 names A) false)}[x = true]).toReal
+          - (Pr{let x ← (keyGame cipher macS kdfS streamS geom (swapReplyAdv nike cipher macS kdfS
+              streamS geom hvalid hmactag h16 names A) false)}[x = true]).toReal| := by
+  refine (Protocols.RSOR.Property.advantage_toReal (P := (Protocols.RSOR.swapPair
+      (Protocols.RSOR.freshSwap (S := 𝒮)) (replySwap nike cipher macS kdfS streamS geom hvalid
+      hmactag h16))) names A).le.trans ?_
+  refine (abs_sub_le_five _ _ (Pr{let x ← (keyGame cipher macS kdfS streamS geom (swapFreshAdv nike
+      cipher macS kdfS streamS geom hvalid hmactag h16 names A) true)}[x = true]).toReal
+    (Pr{let x ← (keyGame cipher macS kdfS streamS geom (swapReplyAdv nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 names A) true)}[x = true]).toReal
+    (Pr{let x ← (keyGame cipher macS kdfS streamS geom (swapFreshAdv nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 names A) false)}[x = true]).toReal
+    (Pr{let x ← (keyGame cipher macS kdfS streamS geom (swapReplyAdv nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 names A) false)}[x = true]).toReal).trans ?_
+  exact add_le_add (add_le_add (add_le_add (add_le_add
+    (swapFresh_sub_keyGame_le nike cipher macS kdfS streamS geom hvalid hmactag h16 names A)
+        (swapReply_sub_keyGame_le nike cipher macS kdfS streamS geom hvalid hmactag h16 names A))
+    (le_of_eq rfl)) (le_of_eq rfl)) le_rfl
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx
