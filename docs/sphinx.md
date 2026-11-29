@@ -1417,8 +1417,17 @@ of the whole backward path with the path cut at the relay, the fact about header
 that hop's keystream with its head shifted, and a header over a path that ends at the hop have
 the same bytes under the hop's tag and, with the same tag there, the same header at every
 layer up to it. What the hop masks on the longer path reads its keystream through the tail
-only, so the shift is a mask of the head by a function of the tail. The views, the run and the
-draws for this comparison are not started. The
+only, so the shift is a mask of the head by a function of the tail. In
+`NIKESphinxSTIBack.lean` this is applied to the reply's header (`tb_hdr_shift`, with the
+shifted keystream `tailBackShift` and the draws `tailBackGood` on which both reply headers
+build): over the whole backward path at the shifted keystream, and over the path cut at the
+relay, the bytes under the relay's tag are the same and so is every layer's header up to the
+relay. When the relay is the last backward hop the two paths end at the same hop, and the
+lemma for that case is used (`lastHdr_shift`, now for different key functions on the two
+paths). The hops up to the relay have the same keys on both paths (`tbK_front`, `tb_front`,
+with the short forms `tbK`, `tbKs`, `tbTg`, `tbGe`; the elements are stated from the base
+element, so that no comparison of the two key lists is left to the checker). The views, the
+run and the draws for this comparison are not started. The
 plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
 of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
