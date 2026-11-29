@@ -1274,8 +1274,13 @@ view uses the sender's MAC key for one tag only (`swapFreshView_tag`, `swapReply
 `swapReplyViewTAt`, `swapFreshM`, `swapReplyM`, `swapFreshViewT`, `swapReplyViewT` and
 `swapPos_lt`), so with the keys replaced the sender may answer under one header only, up to a
 MAC forgery and the chance that the bytes under its tag do not have a header's length. The
-payload cipher and keystream steps at the sender and the last-layer comparison are not
-started. The split of the draws
+payload cipher step is there for both worlds (`swapFresh_macOnly_sub_pay_le`,
+`swapReply_macOnly_sub_pay_le`). The fresh onion uses the sender's payload key for one
+encryption only, of its block at the sender (`swapFreshViewTAt_enc`, with `swapFreshPlain`,
+`swapFreshW`, `swapFreshViewE`, `swapFreshGoodP`); the onion built like a reply layer does not
+read that key (`swapReplyViewTAt_congr`, with `swapReplyPlain`, `swapReplyViewE`,
+`swapReplyGoodP`). Both rest on `swapPay_keys`, `swapPay_peels` and `swapHops_size`. The
+keystream step at the sender and the last-layer comparison are not started. The split of the draws
 and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU←
