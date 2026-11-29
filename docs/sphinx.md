@@ -1302,8 +1302,12 @@ of a path that ends in a reply command (`replyOf_join_reply`), nor under the las
 path to a recipient when the block it decrypts has no reply block (`replyOf_join_none`). That
 is step 3 below, but for its use. For step 2 the fact about the cipher is there: a run of
 hops' payload encryptions from the last hop's block keeps a uniform block uniform
-(`evalDistEq_encTrace_last`, from `encTrace_last_size` and `encTrace_last_injective`). The
-plan for the rest, with what it uses:
+(`evalDistEq_encTrace_last`, from `encTrace_last_size` and `encTrace_last_injective`). For
+step 1 the fact about headers is there, for any two paths that end at the same hop and are
+the same in front (`lastHdr_shift`, with the shifted keystream `lastShiftU`): the bytes under
+the last hop's tag are the same, and with the same tag there so is every layer's header. What
+is left of steps 1 and 2 is to state the two worlds' views in these forms. The plan for the
+rest, with what it uses:
 
 1. The headers. The fresh onion's layers are `layerFn` (`onionOfStream_eq_layerFn`,
    `layerFn_eq`), so their headers are `layerHdr` over the path that ends in the recipient;

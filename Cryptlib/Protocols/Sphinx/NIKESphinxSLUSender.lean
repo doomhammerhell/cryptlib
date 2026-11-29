@@ -3867,6 +3867,124 @@ theorem evalDistEq_encTrace_last {δ : Type} (K : Array HopKeys) (n : ℕ) (init
   have h3 := congrArg (Util.Bytes.toVecN (geom.payloadTagLength + geom.forwardPayloadLength)) h2
   rwa [Util.Bytes.toVecN_ofVector, Util.Bytes.toVecN_ofVector] at h3
 
+omit nike cipher macS kdfS streamS hvalid hmactag h16 in
+/-- **The keystream of the last hop of one path that matches a keystream of the last hop of
+another**: its head shifted by the difference of what the two last hops mask. -/
+def lastShiftU (fil fil' : ByteArray) (path path' : Array PathHop) (J : ℕ) (U : ByteArray) :
+    ByteArray :=
+  xorBytes (U.extract 0 ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (J + 1) *
+      geom.perHopRoutingInfoLength)) (xorBytes (lastFrag geom path' J ++ (if geom.nrHops >
+      path'.size then fil' else ByteArray.empty)) (lastFrag geom path J ++ (if geom.nrHops >
+      path.size then fil else ByteArray.empty)))
+    ++ U.extract ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (J + 1) *
+        geom.perHopRoutingInfoLength) (geom.routingInfoLength + geom.perHopRoutingInfoLength)
+
+omit cipher macS kdfS streamS hmactag h16 in
+include hvalid in
+set_option maxHeartbeats 2000000 in
+/-- **Two headers that end at the same hop, the one at the shifted keystream.** When the hops
+in front are the same, the bytes under the last hop's tag are the same, and with the same tag
+there so is the header of every layer. -/
+theorem lastHdr_shift (kf : ℕ → ByteArray) (tg : ℕ → ByteArray → ByteArray) (ge : ℕ → ByteArray)
+    (fil fil' : ByteArray) (path path' : Array PathHop) (J : ℕ) (U : ByteArray)
+    (hJ : J + 1 = path.size) (hJ' : J + 1 = path'.size)
+    (hpath : ∀ i < J, path[i]!.commands = path'[i]!.commands ∧ path[i + 1]!.id = path'[i + 1]!.id)
+    (hB : pathBuilds geom path 1) (hB' : pathBuilds geom path' 1)
+    (hn : path.size ≤ geom.nrHops)
+    (hfill : fil.size = (geom.nrHops - path.size) * geom.perHopRoutingInfoLength)
+    (hfill' : fil'.size = (geom.nrHops - path'.size) * geom.perHopRoutingInfoLength)
+    (hkf : ∀ k, (kf k).size = geom.routingInfoLength + geom.perHopRoutingInfoLength)
+    (hU : U.size = geom.routingInfoLength + geom.perHopRoutingInfoLength)
+    (htg : ∀ i m, (tg i m).size = macLength) (hge : (ge J).size = nike.publicKeySize) :
+    (∀ tag tag' : ℕ → ByteArray → ByteArray,
+      hdrMsg geom (Function.update kf J (lastShiftU geom fil fil' path path' J U)) tag ge fil path J
+        = hdrMsg geom (Function.update kf J U) tag' ge fil' path' J)
+    ∧ ∀ (T : ByteArray), T.size = macLength → ∀ i, i ≤ J →
+      layerHdr geom (Function.update kf J (lastShiftU geom fil fil' path path' J U))
+          (Function.update tg J fun _ => T) ge fil path i
+        = layerHdr geom (Function.update kf J U) (Function.update tg J fun _ => T) ge fil' path' i
+    := by
+  obtain ⟨hnnh, hper, hrouting, -⟩ := id hvalid
+  obtain ⟨Fa, hFa⟩ := pathBuilds_fragment geom path hB
+  rw [show path.size - 1 = J by omega] at hFa
+  have hF : nikeFragment geom path ByteArray.empty J = .ok (lastFrag geom path J) := by
+    unfold lastFrag
+    rw [hFa]
+  obtain ⟨Fb, hFb⟩ := pathBuilds_fragment geom path' hB'
+  rw [show path'.size - 1 = J by omega] at hFb
+  have hF' : nikeFragment geom path' ByteArray.empty J = .ok (lastFrag geom path' J) := by
+    unfold lastFrag
+    rw [hFb]
+  have hX : (lastFrag geom path J ++ (if geom.nrHops > path.size then fil else
+      ByteArray.empty)).size = ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (J + 1) *
+      geom.perHopRoutingInfoLength) :=
+    lastContent_size geom _ _ _ _ hJ hnnh (by omega) hrouting hn hfill hF
+  have hX' : (lastFrag geom path' J ++ (if geom.nrHops > path'.size then fil' else
+      ByteArray.empty)).size = ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (J + 1) *
+      geom.perHopRoutingInfoLength) :=
+    lastContent_size geom _ _ _ _ hJ' hnnh (by omega) hrouting (by omega) hfill' hF'
+  have hHD : (xorBytes (U.extract 0 ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (J +
+      1) * geom.perHopRoutingInfoLength)) (xorBytes (lastFrag geom path' J ++ (if geom.nrHops >
+      path'.size then fil' else ByteArray.empty)) (lastFrag geom path J ++ (if geom.nrHops >
+      path.size then fil else ByteArray.empty)))).size = ((geom.routingInfoLength +
+      geom.perHopRoutingInfoLength) - (J + 1) * geom.perHopRoutingInfoLength) := by
+    rw [Cryptlib.Protocols.Sphinx.Common.size_xorBytes, ByteArray.size_extract, hU]
+    omega
+  have hSs : (lastShiftU geom fil fil' path path' J U).size = geom.routingInfoLength +
+      geom.perHopRoutingInfoLength := by
+    unfold lastShiftU
+    rw [ByteArray.size_append, hHD, ByteArray.size_extract, hU]
+    omega
+  have hks1 : ∀ k, ((Function.update kf J (lastShiftU geom fil fil' path path' J U)) k).size
+      = geom.routingInfoLength + geom.perHopRoutingInfoLength := fun k => by
+    by_cases hk : k = J
+    · rw [hk, Function.update_self]
+      exact hSs
+    · rw [Function.update_of_ne hk]
+      exact hkf k
+  have hks2 : ∀ k, ((Function.update kf J U) k).size
+      = geom.routingInfoLength + geom.perHopRoutingInfoLength := fun k => by
+    by_cases hk : k = J
+    · rw [hk, Function.update_self]
+      exact hU
+    · rw [Function.update_of_ne hk]
+      exact hkf k
+  have hM : ∀ tag tag' : ℕ → ByteArray → ByteArray,
+      hdrMsg geom (Function.update kf J (lastShiftU geom fil fil' path path' J U)) tag ge fil path J
+        = hdrMsg geom (Function.update kf J U) tag' ge fil' path' J := fun tag tag' =>
+    hdrMsg_shift_last geom _ _ tag tag' ge ge fil fil' path path' J hJ hJ' _ _ hF hF' hX hX' hks2
+      rfl (fun m hm => by
+        rw [Function.update_of_ne (by omega), Function.update_of_ne (by omega)])
+      (by
+        rw [Function.update_self, Function.update_self]
+        have h := Util.Bytes.extract_append_left (xorBytes (U.extract 0 ((geom.routingInfoLength +
+            geom.perHopRoutingInfoLength) - (J + 1) * geom.perHopRoutingInfoLength)) (xorBytes
+            (lastFrag geom path' J ++ (if geom.nrHops > path'.size then fil' else ByteArray.empty))
+            (lastFrag geom path J ++ (if geom.nrHops > path.size then fil else ByteArray.empty))))
+          (U.extract ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (J + 1) *
+              geom.perHopRoutingInfoLength) (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+        rw [hHD] at h
+        exact h)
+  refine ⟨hM, fun T hT i hi => ?_⟩
+  have htgT : ∀ i m, ((Function.update tg J fun _ => T) i m).size = macLength := fun i m => by
+    by_cases hk : i = J
+    · rw [hk, Function.update_self]
+      exact hT
+    · rw [Function.update_of_ne hk]
+      exact htg i m
+  exact (layerHdr_front nike geom _ _ _ _ ge ge fil fil' path path' J (by omega) (by omega)
+    (fun i hi => ⟨by
+        rw [Function.update_of_ne (by omega), Function.update_of_ne (by omega)],
+      rfl, rfl, (hpath i hi).1, (hpath i hi).2⟩)
+    (hM _ _) rfl
+    (by
+      rw [show path.size - J = 1 by omega]
+      exact (nikeHdrTrace_isSome geom _ _ _ _ _ _ _ _ path 1).trans hB)
+    (by
+      rw [show path'.size - J = 1 by omega]
+      exact (nikeHdrTrace_isSome geom _ _ _ _ _ _ _ _ path' 1).trans hB')
+    hnnh (by omega) hn (by omega) hfill hfill' htgT htgT hge hge).2 i hi
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx
