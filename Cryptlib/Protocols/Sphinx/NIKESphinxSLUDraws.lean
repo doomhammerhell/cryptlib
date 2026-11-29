@@ -117,6 +117,40 @@ theorem evalDistEq_shiftHead {δ : Type} {n L : ℕ} (hL : L ≤ n) (Δ : ByteAr
     (fun X => K (Util.Bytes.ofVector X) (Util.Bytes.ofVector t))
   simpa only [ofVector_maskVec] using h
 
+/-- **A uniform string is its head and its tail, drawn apart.** -/
+theorem evalDistEq_split {δ : Type} {n L : ℕ} (hL : L ≤ n)
+    (K : Vector UInt8 L → Vector UInt8 (n - L) → ProbComp δ) :
+    ($ᵗ (Vector UInt8 n) >>= fun U =>
+        K (Util.Bytes.toVecN L ((Util.Bytes.ofVector U).extract 0 L))
+          (Util.Bytes.toVecN (n - L) ((Util.Bytes.ofVector U).extract L n)))
+      =ᵈ (do
+        let h ← $ᵗ (Vector UInt8 L)
+        let t ← $ᵗ (Vector UInt8 (n - L))
+        K h t) := by
+  have hc : L + (n - L) = n := Nat.add_sub_cancel' hL
+  have e : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
+      Util.Bytes.ofVector (padFiller hc (KEMSphinx.zeroBytes (n - L)) h t)
+        = Util.Bytes.ofVector h ++ Util.Bytes.ofVector t := fun h t => by
+    rw [ofVector_padFiller, KEMSphinx.xorBytes_zeroBytes]
+  have e1 : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
+      (Util.Bytes.ofVector h ++ Util.Bytes.ofVector t).extract 0 L = Util.Bytes.ofVector h :=
+      fun h t => by
+    have := Util.Bytes.extract_append_left (Util.Bytes.ofVector h) (Util.Bytes.ofVector t)
+    rw [Util.Bytes.size_ofVector] at this
+    exact this
+  have e2 : ∀ (h : Vector UInt8 L) (t : Vector UInt8 (n - L)),
+      (Util.Bytes.ofVector h ++ Util.Bytes.ofVector t).extract L n = Util.Bytes.ofVector t :=
+      fun h t => by
+    have := Util.Bytes.extract_append_right (Util.Bytes.ofVector h) (Util.Bytes.ofVector t)
+    rw [Util.Bytes.size_ofVector, Util.Bytes.size_ofVector, hc] at this
+    exact this
+  refine EvalDistEq.trans (evalDistEq_pair_of_bijective
+    (padFiller_bijective hc (KEMSphinx.zeroBytes (n - L)))
+    (fun U => K (Util.Bytes.toVecN L ((Util.Bytes.ofVector U).extract 0 L))
+      (Util.Bytes.toVecN (n - L) ((Util.Bytes.ofVector U).extract L n)))).symm ?_
+  simp only [e, e1, e2, Util.Bytes.toVecN_ofVector]
+  exact EvalDistEq.rfl
+
 /-- A uniform pair is two uniform draws. -/
 theorem evalDistEq_prod {α β δ : Type} [SampleableType α] [SampleableType β]
     (K : α × β → ProbComp δ) :
@@ -308,6 +342,101 @@ theorem evalDistEq_world0 {Bk : Type} [SampleableType Bk] [DecidableEq G] {a : �
   refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun sk =>
       EvalDistEq.bind_right _ fun d0 => OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
   exact EvalDistEq.rfl
+
+/-- **World 0's draws at the exit, in the order of the encrypt-once game with the cipher.** The
+key material of the SURB is the cipher's key and IV; the block for a changed payload and the
+block the challenger draws for the backward path are not read. -/
+theorem evalDistEq_exit0
+    (E : Vector UInt8 48 → Vector UInt8 16 → F → B → I → KM → SD → G → Vector UInt8 n →
+      ProbComp Bool) :
+    (do
+      let r ← $ᵗ (F × B × Vector UInt8 64 × I)
+      let _w ← $ᵗ G
+      let _v ← $ᵗ G
+      let km ← $ᵗ KM
+      let seed ← $ᵗ SD
+      let u ← $ᵗ G
+      let U ← $ᵗ (Vector UInt8 n)
+      E (Util.Bytes.toVecN 48 ((Util.Bytes.ofVector r.2.2.1).extract 0 48))
+        (Util.Bytes.toVecN (64 - 48) ((Util.Bytes.ofVector r.2.2.1).extract 48 64)) r.1 r.2.1
+        r.2.2.2 km seed u U)
+      =ᵈ (do
+        let k ← $ᵗ (Vector UInt8 48)
+        let iv ← $ᵗ (Vector UInt8 (64 - 48))
+        let f ← $ᵗ F
+        let d ← $ᵗ B
+        let sid ← $ᵗ I
+        let km ← $ᵗ KM
+        let seed ← $ᵗ SD
+        let u ← $ᵗ G
+        let U ← $ᵗ (Vector UInt8 n)
+        E k iv f d sid km seed u U) := by
+  refine EvalDistEq.trans (evalDistEq_quad _) ?_
+  dsimp only
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
+      EvalDistEq.bind_right _ fun sk => EvalDistEq.bind_right _ fun sid =>
+      OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
+      EvalDistEq.bind_right _ fun sk => EvalDistEq.bind_right _ fun sid =>
+      OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => OracleComp.EvalDistEq.bind_bind_swap _
+      _ _) ?_
+  refine EvalDistEq.trans (OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  exact evalDistEq_split (n := 64) (L := 48) (by decide) (fun k iv => do
+    let f ← $ᵗ F
+    let d ← $ᵗ B
+    let sid ← $ᵗ I
+    let km ← $ᵗ KM
+    let seed ← $ᵗ SD
+    let u ← $ᵗ G
+    let U ← $ᵗ (Vector UInt8 n)
+    E k iv f d sid km seed u U)
+
+/-- **World 1's draws at the exit, in the order of the encrypt-once game with a uniform
+block.** Of its randomness it reads the forward draw, and of what it draws for the onion sent
+on the first draw, the reply ID and the block. -/
+theorem evalDistEq_exit1 {D : Type} [SampleableType D]
+    (E : G → F → D → I → KM → SD → G → Vector UInt8 n → ProbComp Bool) :
+    (do
+      let r ← $ᵗ (F × B × S × I)
+      let rx ← $ᵗ (D × B × S × I)
+      let bx ← $ᵗ G
+      let km ← $ᵗ KM
+      let seed ← $ᵗ SD
+      let u ← $ᵗ G
+      let _v ← $ᵗ G
+      let U ← $ᵗ (Vector UInt8 n)
+      E bx r.1 rx.1 rx.2.2.2 km seed u U)
+      =ᵈ (do
+        let g ← $ᵗ G
+        let f ← $ᵗ F
+        let d ← $ᵗ D
+        let sid ← $ᵗ I
+        let km ← $ᵗ KM
+        let seed ← $ᵗ SD
+        let u ← $ᵗ G
+        let U ← $ᵗ (Vector UInt8 n)
+        E g f d sid km seed u U) := by
+  refine EvalDistEq.trans (evalDistEq_quad _) ?_
+  dsimp only
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => evalDistEq_quad _) ?_
+  dsimp only
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
+      OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
+      OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
+      EvalDistEq.bind_right _ fun sid => EvalDistEq.bind_right _ fun bx => EvalDistEq.bind_right _
+      fun km => EvalDistEq.bind_right _ fun seed => EvalDistEq.bind_right _ fun u =>
+      OracleComp.EvalDistEq.bind_const _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => EvalDistEq.bind_right _ fun d =>
+      OracleComp.EvalDistEq.bind_bind_swap _ _ _) ?_
+  refine EvalDistEq.trans (EvalDistEq.bind_right _ fun f => OracleComp.EvalDistEq.bind_bind_swap _
+      _ _) ?_
+  exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
 
 end Worlds
 
