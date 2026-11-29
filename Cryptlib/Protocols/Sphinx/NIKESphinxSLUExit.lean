@@ -28,12 +28,28 @@ open Cryptlib.Protocols.RSOR (Role)
 When the honest relay is the exit relay, it delivers the sender's message and replies with one
 encryption under the SURB's payload key. -/
 
+/-- Two conditionals on one condition, whatever decides it, are the same when their first
+branches are and their second branches are one. -/
+theorem ite_congr_inst {α : Type} {c : Prop} (i₁ i₂ : Decidable c) {a a' b : α}
+    (h : c → a = a') : @ite α c i₁ a b = @ite α c i₂ a' b := by
+  cases i₁ with
+  | isTrue h₁ =>
+    cases i₂ with
+    | isTrue _ => exact h h₁
+    | isFalse h₂ => exact absurd h₁ h₂
+  | isFalse h₁ =>
+    cases i₂ with
+    | isTrue h₂ => exact absurd h₂ h₁
+    | isFalse _ => rfl
+
 section Final
 
 variable (nike : NIKE) (cipher : WideBlockCipher) (macS : MAC) (kdfS : KDF)
   (streamS : StreamCipher) (geom : Geometry) (hvalid : geom.ValidForNIKE nike)
   (hmactag : macS.tagSize = macLength)
   (h16 : 16 ≤ geom.payloadTagLength + geom.forwardPayloadLength)
+
+local notation "𝒮" => sphinx nike cipher macS kdfS streamS geom hvalid hmactag h16
 
 include hvalid hmactag h16 in
 set_option maxHeartbeats 2000000 in
@@ -110,6 +126,59 @@ theorem lastRes_exit (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom
       unfold lastRes
       rw [ite_eq_right hv]
       rfl
+
+set_option maxHeartbeats 2000000 in
+/-- **The exit relay asks for one encryption.** The relay that answers the exit's header as
+the last hop, with the sender's block for the unchanged payload and a block without the zero
+tag for any other, is a relay whose reply under that header is one encryption under the SURB's
+payload key. -/
+theorem lastRelay_exit (procO : Role → Onion geom → Option (Protocols.RSOR.Scheme.Step 𝒮))
+    (replyO : Role → Msg geom → Onion geom → Option (Name × Onion geom))
+    (Hv : Vector UInt8 geom.headerLength) (q : RSOR.Request nike geom)
+    (r : RSOR.Randomness nike geom) (u v : (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength)))
+    (hr : RSOR.Reliable nike cipher macS kdfS streamS geom q r) (hb : 0 < q.back.hops.length)
+    (hbody : (RSOR.body nike macS kdfS streamS geom q r).size = geom.forwardPayloadLength)
+    (hv : ¬ ((Util.Bytes.ofVector v).extract 0 geom.payloadTagLength).data.all (· == 0) = true) :
+    lastRelay nike cipher macS kdfS streamS geom hvalid hmactag h16 procO replyO Hv q.receiver (fun
+        y => if y = u then Util.Bytes.toVecN
+        (geom.payloadTagLength + geom.forwardPayloadLength)
+        ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray)
+          ++ RSOR.body nike macS kdfS streamS geom q r) else v)
+      = Protocols.RSOR.withEnc (S := 𝒮) Role.relay Hv
+        (fun (h : Role) (o : Onion geom) => if h = Role.relay ∧ o.1 = Hv then
+          (if o.2 = u then some (Protocols.RSOR.Step.deliver q.msg q.receiver) else none)
+          else procO h o)
+        replyO
+        (fun (msg : Msg geom) (_ : Onion geom) => Util.Bytes.toVecN
+          (geom.payloadTagLength + geom.forwardPayloadLength)
+          ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray) ++ KEMSphinx.RSOR.pad geom msg))
+        (fun (msg : Msg geom) (o : Onion geom) (y : (Vector UInt8 (geom.payloadTagLength +
+            geom.forwardPayloadLength))) =>
+          if o.2 = u then some ((q.back.hops[0]'hb).name,
+            ((RSOR.formBack nike cipher macS kdfS streamS geom q r msg ⟨0, hb⟩).1, y)) else none)
+        (fun x : (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)) =>
+            Util.Bytes.toVecN (geom.payloadTagLength + geom.forwardPayloadLength)
+          (cipher.encrypt ((Util.Bytes.ofVector r.2.2.1).extract 0 48).data
+            ((Util.Bytes.ofVector r.2.2.1).extract 48 64) (Util.Bytes.ofVector x))) {} := by
+  obtain ⟨hst, hrp⟩ := lastRes_exit nike cipher macS kdfS streamS geom hvalid hmactag h16 q r u v
+      hr hb hbody hv
+  have hin : ∀ m : Msg geom, ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray) ++
+      KEMSphinx.RSOR.pad geom m).size = geom.payloadTagLength + geom.forwardPayloadLength := fun m
+          => by
+    rw [ByteArray.size_append, (RSOR.reply_spec nike cipher macS kdfS streamS geom hvalid hmactag
+      h16 q r m hr hb).2.1]
+    exact congrArg (· + geom.forwardPayloadLength) Array.size_replicate
+  unfold lastRelay Protocols.RSOR.withEnc
+  refine Protocols.RSOR.oracle_patch_congr (S := 𝒮) {} {} _ _ _ _ (fun h o => ?_)
+    (fun h m o => ?_)
+  · exact congrArg (({} : Protocols.RSOR.Patch 𝒮).proc h o)
+      (ite_congr_inst _ _ fun _ => hst o.2)
+  · exact congrArg (({} : Protocols.RSOR.Patch 𝒮).reply h m o)
+      (ite_congr_inst _ _ fun _ => (hrp o.2 m).trans (ite_congr_inst _ _ fun _ => by
+        dsimp only
+        rw [Util.Bytes.ofVector_toVecN _ (hin m)]
+        rfl))
 
 end Final
 
