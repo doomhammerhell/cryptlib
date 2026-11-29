@@ -1387,7 +1387,8 @@ forward path, with a forward draw of its own, around the payload of the adversar
 and the property is split through it (`tailIndistinguishable_le_mid`, from the scheme-free
 `tailPair_advantage_le`): the advantage is at most the advantage in telling the middle world
 from world 1 and the advantage in telling world 0 from the middle world. The second half is
-bounded, the first is not started. For the second half the two worlds have one shape (`backWorld`, `backWorldOf`):
+bounded, the first is not started. For the second half the two worlds have one shape
+(`backWorld`, `backWorldOf`):
 the first layer of a request, with the honest backward relay answering nothing to the reply's
 layer at its position. The middle world is that world for the request with the whole backward
 path (`midReq`, `tailMid_evalDistEq`), world 1 for the request with the path cut at the relay
@@ -1449,12 +1450,27 @@ request and that chance. The first half is not started. The
 plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
 of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
-1. The first half, the relay before the shown layer. That relay may have either honest role,
-   so the step is done once per role through a hybrid. At the relay: the key game, the MAC
-   step and the keystream step. From a uniform keystream the layers after the relay are the
-   layers over the rest of the path under a draw of their own; for a NIKE the element that
-   reaches the next hop is blinded by the relay's factor, so this needs the fresh start after
-   a hop (`dropGame`, as on the backward path of SLU←).
+1. The first half, the relay before the shown layer (not started). In order:
+   - The hybrid over the relay's role, as for KEM Sphinx (`tailHyb`, `tailDone`, `tailRho` in
+     `KEMSphinxSTI.lean`): the challenge lets that relay be `.relay` or `.back`, the key game
+     fixes the role first, so the step is done once per role. When the shown layer is the
+     first there is no relay and world 0 is the middle world after renaming the forward draw.
+   - For one role: the hybrid world as its draws, with the forward path's secret drawn apart
+     (`play_evalDistEq_honAt`, `evalDistEq_setKey`), and its view around the relay's keys
+     (`propAdvOf` at that role, place: the forward path and the hop before the shown layer).
+     The shown layer reads the relay's keys through the tail of its header keystream and its
+     blinding factor only: no tag under its MAC key is shown and its payload key is not used.
+   - The MAC step with no tag shown (the relay refuses the element of its place; this is the
+     case `noneAns`), then the keystream step (`propPay_exp_false_evalDistEq_prg` after a
+     payload step that changes nothing, or a direct step as `keyedReal_sub_uniform_le` for KEM
+     Sphinx).
+   - The hops after the relay from a secret of their own: the fresh start after a hop
+     (`dropGame`, used as in `back0E_sub_back0F_le` for the backward path of SLU←).
+   - From a uniform keystream and that secret, the layers after the relay are the layers over
+     the rest of the path under a forward draw of their own: the tail of the keystream gives
+     the filler (`layerHdr_drop`, `nikeHdrTrace_drop`, `padAt_drop`, `frontPad` in
+     `NIKESphinxSLUShift.lean`; `fwdShift_spec`, `evalDistEq_fwdShift` for KEM Sphinx), and
+     the payload is under the keys of the hops from the shown layer on.
 2. The second half, the honest relay on the backward path. The two worlds are the first layer
    of a request whose backward path is whole, or cut at the relay. At the relay: the key game,
    the MAC step, the payload cipher step and the keystream step, as in SLU←. From a uniform
