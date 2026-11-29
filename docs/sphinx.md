@@ -1175,10 +1175,16 @@ take a patch, so world 1 at the exit is a game against that relay under world 1'
 (`backRun1_last`): the relay's reply under the exit's header is replaced by the onion sent on,
 and the sender refuses the header that goes with it. The header that patch is keyed on, the
 header of the onion's last layer, is the relay's header: the bytes under its tag, then the tag
-(`onionMsgStream_size_last`, `onionOfStream_last_hdr`). Not yet ported: that patch absorbed into
-the relay's answers (the reply becomes the onion sent on for the unchanged payload), the
-oracle form and that it asks once (`Protocols.RSOR.viaEnc_once` is general), that the rest of
-the game does not read the SURB's payload key, and the two encrypt-once games. The split of the draws and the comparison itself are
+(`onionMsgStream_size_last`, `onionOfStream_last_hdr`). With that patch absorbed into the
+relay's answers, world 1 at the exit is world 0's game with one encryption in which the block
+of the onion sent on stands for the encryption, its header for the header of the reply's first
+layer, and the sender refuses the header that goes with it (`backRun1_enc`, with
+`ite_pos_inst`, `ite_neg_inst`). So at the exit the two worlds are one game on different
+arguments: the encryption (the cipher under the SURB's payload key, or a block), the header
+replied with, and the header refused. Not yet ported: that game as a definition and the two
+worlds as its instances on their draws, the oracle form and that it asks once
+(`Protocols.RSOR.viaEnc_once` is general), that the rest of the game does not read the SURB's
+payload key, and the two encrypt-once games. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
