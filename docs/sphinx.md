@@ -1480,8 +1480,19 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    relay. That distance is what is left of a step: where the relay still waits for its step
    the one game shows the layer after it from a uniform keystream and a uniform blinding
    seed, the other the first layer over the rest of the path under a forward draw of its own.
-   It needs the fresh start after the relay (`dropGame`) and the relabelling of the keystream's
-   tail as the filler of the rest of the path; it is not started. Two
+   It needs the fresh start after the relay (`dropGame`) and the relabelling of the
+   keystream's tail as the filler of the rest of the path; it is not started. The
+   construction, after `blindPost` of TLU→ and `backPost0` of SLU←: an adversary on `dropGame`
+   that draws what the game from a uniform keystream draws but the relay's blinding seed,
+   names the forward path's secret, the path of the draw and the relay's place (`drawKey`,
+   `drawHops`, `drawPos`), and, given what lies after the relay (`tail`), shows the layer
+   `layerFn` at the shown position from the hops' functions spliced at the relay
+   (`spliceAt`): those up to the relay from the hops' keys with the relay's keystream `U`,
+   those after it from `tail`. With `tailOf` (the sender's own secret through the relay's
+   blinding seed, `tailOf_hopKeysWith`) this is the game of `tailFrontViewS`; with
+   `freshTail` it is the first layer over the rest of the path from a fresh secret, whose
+   filler is the front of the padding after the relay (`layerHdr_drop`, `frontPad`), a
+   function of the keystream's tail that is uniform when the tail is. Two
    points on the step, the first already used. First, the key game needs a place
    for the
    role's key on every challenge, also when the hop before the shown layer has the other role
