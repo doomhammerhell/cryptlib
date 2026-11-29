@@ -1183,7 +1183,10 @@ layer, and the sender refuses the header that goes with it (`backRun1_enc`, with
 arguments: the encryption (the cipher under the SURB's payload key, or a block), the header
 replied with, and the header refused. That game is `backExitRun`: of the challenger's
 randomness it reads the forward path's draw only. World 1 at the exit is that game
-(`back1_exitRun`). Not yet ported: world 0 as that game, the two worlds' draws, the oracle
+(`back1_exitRun`), and so is world 0 (`back0_exitRun`): the sender refuses the header of the
+reply's last layer, and the relay replies with the header of the reply's first layer and the
+encryption of the padded message under the SURB's payload key. Not yet ported: the two worlds'
+draws at the exit (the headers come from different draws that nothing else reads), the oracle
 form and that it asks once
 (`Protocols.RSOR.viaEnc_once` is general), that the rest of the game does not read the SURB's
 payload key, and the two encrypt-once games. The split of the draws and the comparison itself are
