@@ -1215,9 +1215,14 @@ key and IV, or with a uniform block, at the exit, and world 0 on the backward pa
 cipher under a uniform key and IV, off the draws that are not good (`backGoodX`,
 `back0_exit_real`), and world 1 with the onion built like a reply layer is the exit game with
 a uniform block for the encryption, off the draws that are not good or on which the onion sent
-on does not build (`back1_exit_ideal`). Still to do there: the two put under the shared
-draws, with the advantage against one encryption between them, and the result joined with the
-backward path. The split of the draws and the comparison itself are
+on does not build (`back1_exit_ideal`). Under the shared draws, **the exit** (`backExit_le`):
+world 0 played from a uniform keystream differs from the hybrid that plays world 1 at the exit
+(`backExitMid`) by at most the advantage of `backExitAdv` against one encryption
+(`Primitives.WideBlockCipher.oneEncExp`), the chance that the relay is the exit and world 0's
+draws are not good, and the chance that it is the exit and world 1's draws are not good or the
+onion sent on does not build. Neither chance is bounded. Still to do: this joined with the
+fresh start and the backward path into the distance between the two worlds from a uniform
+keystream. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU← uses the general step for world 0
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
