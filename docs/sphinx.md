@@ -1318,7 +1318,14 @@ step 4. Step 3 is done too (`swapRun_shift`): on those draws, and when the block
 payload is decrypted to does not begin with the zero tag, the game with the fresh onion at
 the shifted keystream is the game of the other world on the draws that go with it, whatever
 blocks the latter's cipher answers with. The patch refuses the one header the sender would
-answer, and the sender replies to nothing under it. What is left is steps 4 and 5. The plan for the
+answer, and the sender replies to nothing under it. Step 4 is done (`swap_uniform_le`): the
+two games played from a uniform keystream at the sender differ by at most the chance of a
+draw that is not good (`swapFinalDraw`, `swapFinalGood`). The shifted keystream of a uniform
+keystream is uniform (`evalDistEq_swapShift`, from `evalDistEq_headMask`), each game is
+written with its keystream drawn last (`swapIdeal_evalDistEq`, `swapZ`), a world's draws are
+the shared draws and then the challenger's own (`swapDrawOf_set`), the fresh onion's block
+under the hops in front is uniform, and its message and receiver are not read. What is left
+is step 5. The plan for the
 rest, with what it uses:
 
 1. The headers. The fresh onion's layers are `layerFn` (`onionOfStream_eq_layerFn`,
