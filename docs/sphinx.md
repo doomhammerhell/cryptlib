@@ -1398,8 +1398,13 @@ replaced. It rests on the view of a request's world around the relay's keys (`ta
 `tailBackPlace`), which on the sender's own keys is the world (`tailBackView_real`, from
 `backOnionOfKeys_real`, `backLayerOfKeys_real` and `formBack_hdr`), on the world written as
 its draws with the backward path's secret drawn apart (`tailBack_play_evalDistEq`), and on the
-step for one request (`tailBack_sub_keyGame_le`). The MAC, payload cipher and keystream steps
-there, and the comparison of the two requests from a uniform keystream, are not started. The
+step for one request (`tailBack_sub_keyGame_le`). The MAC step is done for either request
+(`tailBack_keyGame_sub_macOnly_le`, with `tailBackViewTAt`, `tailBackView_tag`, `tailBackM`,
+`tailBackViewT`, `tailBackView_draw_tag`, `tailBackPos_lt`), and so is the payload cipher
+step (`tailBack_macOnly_sub_pay_le`): the world does not read the relay's payload key
+(`tailBackViewTAt_congr`, `tailBackPay_keys`, with `tailBackPlain`, `tailBackViewE`,
+`tailBackGoodP`). The keystream step there, and the comparison of the two requests from a
+uniform keystream, are not started. The
 plan follows the KEM proof (`KEMSphinxSTI.lean`), with the steps stated once for any property
 of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
 
