@@ -173,9 +173,9 @@ layer cannot be built, plus one in the number of payload tags (`prEvent_not_fina
 from `prEvent_zeroPrefix`).
 
 Not proved yet: those two. For NIKE Sphinx, TLU→ is proved down to its terms
-(`NIKESphinx.forwardUnlinkable_le`, see the NIKE Sphinx section), SLU← down to the comparison
-at the honest sender (`NIKESphinx.backwardUnlinkable_le_sender`), and STI↔ is not started. SLU←
-and STI↔ for KEM Sphinx are below, each with its own explicit events.
+(`NIKESphinx.forwardUnlinkable_le`, see the NIKE Sphinx section), SLU← is proved down to its
+terms (`NIKESphinx.backwardUnlinkable_le`), and STI↔ is not started. SLU← and STI↔ for KEM
+Sphinx are below, each with its own explicit events.
 
 ### SLU← (in progress)
 
@@ -475,8 +475,8 @@ of `Protocols.RSOR.Scheme` (`NIKESphinxRSOR.scheme`). TLU→ is proved down to i
 (`forwardUnlinkable_le` in `NIKESphinxTLUFinal.lean`): advantage terms on the primitives and on
 two games stated for the NIKE (`keyGame`, `blindGame`), and explicit events on the draws. The
 events are not bounded, and neither game is reduced to a standard assumption. SLU← is proved
-down to the comparison at the honest sender (`backwardUnlinkable_le_sender` in
-`NIKESphinxSLUExit.lean`, described at the end of this section). STI↔ is not started.
+down to its terms too (`backwardUnlinkable_le` in `NIKESphinxSLUSender.lean`, described at the
+end of this section). STI↔ is not started.
 
 The KEM Sphinx proofs do not carry over. There each hop has its own seed, and a proof replaces
 one hop's keys in a game around that hop's ciphertext. NIKE Sphinx has one secret per path,
@@ -996,7 +996,8 @@ the
 property itself is split through the onion built like a reply layer (`replySwap` for NIKE
 Sphinx, `backwardUnlinkable_le_split` in `NIKESphinxSLUSplit.lean`): the advantage is at most
 the advantage in telling the fresh forward onion from that onion in world 1 (a game at the
-honest sender, not started for NIKE Sphinx), the chained terms with that onion sent on, and
+honest sender, bounded in `NIKESphinxSLUSender.lean`), the chained terms with that onion sent
+on, and
 the distance between the two worlds with it from a uniform keystream at the relay. For that
 distance only the first two lemmas exist (`NIKESphinxSLURelay.lean`): a game played from the
 relay's keystream is a game against the relay in the closed form of the TLU→ proof
@@ -1241,9 +1242,9 @@ sender. Its terms are the advantage in telling the fresh forward onion from the 
 like a reply layer in world 1 (`swapPair`), each world's chain (key game, forgery, payload
 cipher, keystream generator, and the draws those steps do not cover), the advantage against
 one encryption at the exit, the advantage in `dropGame`, and the event chances above. What
-this does not give: the `swapPair` term is not bounded (the comparison at the honest sender is
-not started for NIKE Sphinx), the event chances are not bounded, and `keyGame` and `dropGame`
-are games on our NIKE and KDF, not reduced to a Diffie-Hellman assumption.
+this does not give: the `swapPair` term is bounded apart (the comparison at the honest sender,
+below), the event chances are not bounded, and `keyGame` and `dropGame` are games on our NIKE
+and KDF, not reduced to a Diffie-Hellman assumption.
 
 The plan for the comparison at the honest sender is the KEM proof's (`KEMSphinxSLUSender.lean`,
 up to `swapPair_le`). The fresh forward onion over the rest of the backward path
@@ -1324,9 +1325,8 @@ draw that is not good (`swapFinalDraw`, `swapFinalGood`). The shifted keystream 
 keystream is uniform (`evalDistEq_swapShift`, from `evalDistEq_headMask`), each game is
 written with its keystream drawn last (`swapIdeal_evalDistEq`, `swapZ`), a world's draws are
 the shared draws and then the challenger's own (`swapDrawOf_set`), the fresh onion's block
-under the hops in front is uniform, and its message and receiver are not read. What is left
-is step 5. The plan for the
-rest, with what it uses:
+under the hops in front is uniform, and its message and receiver are not read. Step 5 is done
+as well. The five steps, with what each uses:
 
 1. The headers. The fresh onion's layers are `layerFn` (`onionOfStream_eq_layerFn`,
    `layerFn_eq`), so their headers are `layerHdr` over the path that ends in the recipient;
@@ -1345,11 +1345,21 @@ rest, with what it uses:
 4. The draws: the shifted keystream is uniform (`maskVec_bijective`), the fresh onion's
    message and receiver are not read, and the two games are the same run off the draws that
    are not good (`abs_prEvent_bind_sub_le_bad`).
-5. The statement of SLU← for NIKE Sphinx without the `swapPair` term. The split of the draws
-and the comparison itself are
-not done. On the backward path the comparison is to follow TLU→'s last
-one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU←
-uses the general step for world 0
+5. The statement of SLU← for NIKE Sphinx without the `swapPair` term.
+
+The statement is **`backwardUnlinkable_le`** (`NIKESphinxSLUSender.lean`). The advantage in
+SLU←, with the first layer of a fresh forward onion sent on, is at most the sum of two groups
+of terms. The first group is the comparison at the honest sender (`swapPair_le_stream`), for
+each of the two onions: the chance that it does not build, the key game advantage, a MAC
+forgery and the chance that the bytes under the sender's tag do not have a header's length,
+the chance of a draw on which the payload game is not exact and a one-query advantage against
+the payload cipher, the advantage against the keystream generator; and then the chance of a
+draw of `swapFinalDraw` that is not good. The second group is that of
+`backwardUnlinkable_le_sender` for the onion built like a reply layer. What this does not
+give: the event chances are not bounded by numbers, and `keyGame` and `dropGame` are games on
+our NIKE and KDF, not reduced to a Diffie-Hellman assumption.
+
+For the record, the payload cipher step at the relay. World 0 uses the general step
 (`backward0_macOnly_sub_pay_le`): at the exit the relay's payload key encrypts one block, the
 onion's block at the relay (`backViewTAt_exit`); on the backward path the sender encrypts
 nothing under it and the world does not read it (`backViewTAt_back`), so the block is one the
@@ -1358,17 +1368,16 @@ bytes under the relay's tag do not have a header's length or do not carry the el
 place, or at the exit the block does not have a payload's length (`backGoodP0`, not bounded).
 World 1 has the same step in `NIKESphinxSLUPay.lean` (`backward1_macOnly_sub_pay_le`,
 `backGoodP1` not bounded); at the exit its block is carried by the first layer and by the
-relay's own forward layer, and on the backward path there is none. Two lemmas the step needs on the
-backward path are in place (`peels_append_hdr`, `hdrPeels_congr`: a peeled packet's header
+relay's own forward layer, and on the backward path there is none. Two lemmas the step needs
+on the backward path are `peels_append_hdr` and `hdrPeels_congr` (a peeled packet's header
 does not read the payload or the hops' payload keys), and from them that a packet's header and
 its later layers' headers do not read the hops' encryptions (`nikePktFn_hdr_enc`,
 `nikePktFn_peels_fst`). So for two lists of hop keys that differ in payload keys only, the
 bytes a tag covers in the reply's packet, the header of its first layer and the header of each
 later layer are the same (`keyFns_congr`, `backMsg_congr`, `backHdrOfTag_congr`,
-`backLayerOfTag_fst_congr`). Nothing
-else of SLU← is proved for NIKE Sphinx; the plan is the
-order of the KEM proof above, with the blinding game once more for the hops after the relay on
-the backward path. STI↔ is not started for NIKE Sphinx.
+`backLayerOfTag_fst_congr`).
+
+STI↔ is not started for NIKE Sphinx.
 
 ## How the bounds are built
 
