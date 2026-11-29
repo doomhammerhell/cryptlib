@@ -1305,8 +1305,11 @@ hops' payload encryptions from the last hop's block keeps a uniform block unifor
 (`evalDistEq_encTrace_last`, from `encTrace_last_size` and `encTrace_last_injective`). For
 step 1 the fact about headers is there, for any two paths that end at the same hop and are
 the same in front (`lastHdr_shift`, with the shifted keystream `lastShiftU`): the bytes under
-the last hop's tag are the same, and with the same tag there so is every layer's header. What
-is left of steps 1 and 2 is to state the two worlds' views in these forms. The plan for the
+the last hop's tag are the same, and with the same tag there so is every layer's header. The
+fresh onion's first and last layers are in closed form (`onionOfStream_end`, with
+`layerHdr_size_end`): the header of that layer of the header function, and the block the hops
+from that layer on left. What is left of steps 1 and 2 is to put the two worlds' views
+together from these. The plan for the
 rest, with what it uses:
 
 1. The headers. The fresh onion's layers are `layerFn` (`onionOfStream_eq_layerFn`,

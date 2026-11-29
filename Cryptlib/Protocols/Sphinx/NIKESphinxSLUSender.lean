@@ -3985,6 +3985,100 @@ theorem lastHdr_shift (kf : ℕ → ByteArray) (tg : ℕ → ByteArray → ByteA
       exact (nikeHdrTrace_isSome geom _ _ _ _ _ _ _ _ path' 1).trans hB')
     hnnh (by omega) hn (by omega) hfill hfill' htgT htgT hge hge).2 i hi
 
+omit cipher macS kdfS streamS hmactag h16 in
+include hvalid in
+set_option maxHeartbeats 2000000 in
+/-- **The header of the first and of the last layer of a path has a header's length.** -/
+theorem layerHdr_size_end (ks : ℕ → ByteArray) (tag : ℕ → ByteArray → ByteArray)
+    (ge : ℕ → ByteArray) (fil : ByteArray) (path : Array PathHop) (J i : ℕ)
+    (hi : i = 0 ∨ i = J) (hJ : J + 1 = path.size) (hcmd : 0 < J → path[0]!.commands = [])
+    (hn : path.size ≤ geom.nrHops)
+    (hfill : fil.size = (geom.nrHops - path.size) * geom.perHopRoutingInfoLength)
+    (hks : ∀ k, (ks k).size = geom.routingInfoLength + geom.perHopRoutingInfoLength)
+    (htag : ∀ m x, (tag m x).size = macLength) (hge : ∀ k, (ge k).size = nike.publicKeySize)
+    (hB : pathBuilds geom path path.size) :
+    (layerHdr geom ks tag ge fil path i).size = geom.headerLength := by
+  obtain ⟨hnnh, hper, hrouting, hhdr, -⟩ := id hvalid
+  have had : adLength = 2 := rfl
+  have hTr : (nikeHdrTrace geom ks tag ge fil path path.size).isSome :=
+    (nikeHdrTrace_isSome geom _ _ _ _ _ _ _ _ path path.size).trans hB
+  have hM : (hdrMsg geom ks tag ge fil path i).size
+      = 2 + nike.publicKeySize + geom.routingInfoLength := by
+    by_cases hiJ : i = J
+    · subst hiJ
+      obtain ⟨F, hF⟩ := pathBuilds_fragment geom path
+        (nikeHdrTrace_isSome_of_le geom _ _ _ _ path 1 i (by
+          rw [show 1 + i = path.size by omega]
+          exact hB))
+      rw [show path.size - 1 = i by omega] at hF
+      exact hdrMsg_size_last nike geom ks tag ge fil path i hJ hnnh (by omega) hrouting hn hfill
+        hks (hge i) F hF
+    · have h0 : i = 0 := by
+        rcases hi with h | h
+        · exact h
+        · exact absurd h hiJ
+      subst h0
+      exact hdrMsg_size nike geom ks tag ge fil path 0 (by omega) hnnh (by omega) hrouting hn
+        hfill hks htag (hcmd (by omega)) hTr (hge 0)
+  unfold layerHdr
+  rw [ByteArray.size_append, htag, hM]
+  omega
+
+omit h16 in
+include hvalid hmactag in
+set_option maxHeartbeats 2000000 in
+/-- **The first and the last layer of an onion whose last hop's keystream, tag and encrypted
+block are given, in closed form**: the header of that layer of the header function, and the
+block the hops from that layer on left. -/
+theorem onionOfStream_end (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom)
+    (a : ByteArray) (K : List HopKeys) (j : ℕ) (U tg e : ByteArray)
+    (hj : j + 1 = (RSOR.path nike q.fwd [.recipient q.receiver]).size) (hjk : j ≤ K.length)
+    (hU : U.size = geom.routingInfoLength + geom.perHopRoutingInfoLength)
+    (htg : tg.size = macLength) (he : 16 ≤ e.size) (ha : a.size = nike.publicKeySize)
+    (hb : (RSOR.body nike macS kdfS streamS geom q r).size = geom.forwardPayloadLength)
+    (hB : pathBuilds geom (RSOR.path nike q.fwd [.recipient q.receiver]) (RSOR.path nike q.fwd
+        [.recipient q.receiver]).size) (i : ℕ) (hi : i = 0 ∨ i = j) :
+    onionOfStream nike cipher macS kdfS streamS geom i q r a K j U tg e
+      = (Util.Bytes.toVecN _ (layerHdr geom (Function.update (keysKs geom streamS K.toArray) j U)
+          (Function.update (keysTag macS K.toArray) j fun _ => tg) (blindElem nike a K.toArray)
+          (RSOR.filler nike geom (RSOR.path nike q.fwd [.recipient q.receiver]) r.1) (RSOR.path
+          nike q.fwd [.recipient q.receiver]) i),
+        Util.Bytes.toVecN _ (encTrace (Function.update (keysEnc cipher K.toArray) j fun _ => e)
+            (RSOR.path nike q.fwd [.recipient q.receiver]).size ((⟨Array.replicate
+            geom.payloadTagLength 0⟩ : ByteArray) ++ RSOR.body nike macS kdfS streamS geom q r)
+            ((RSOR.path nike q.fwd [.recipient q.receiver]).size - i))) := by
+  obtain ⟨-, -, hrouting, -⟩ := id hvalid
+  have hsz := RSOR.path_size nike q.fwd [.recipient q.receiver]
+  have hTr : (nikeHdrTrace geom (Function.update (keysKs geom streamS K.toArray) j U)
+      (Function.update (keysTag macS K.toArray) j fun _ => tg) (blindElem nike a K.toArray)
+      (RSOR.filler nike geom (RSOR.path nike q.fwd [.recipient q.receiver]) r.1) (RSOR.path nike
+      q.fwd [.recipient q.receiver]) (RSOR.path nike q.fwd [.recipient q.receiver]).size).isSome :=
+    (nikeHdrTrace_isSome geom _ _ _ _ _ _ _ _ (RSOR.path nike q.fwd [.recipient q.receiver])
+        (RSOR.path nike q.fwd [.recipient q.receiver]).size).trans hB
+  rw [onionOfStream_eq_layerFn nike cipher macS kdfS streamS geom i q r a K j U tg e hvalid hmactag
+      (by rcases hi with h | h <;> omega) (by omega) hjk hU htg he ha,
+    layerFn_eq nike macS kdfS streamS geom q r _ _ _ _ i hb hTr]
+  refine split_append_bytes geom _ _ (layerHdr_size_end nike geom hvalid _ _ _ _ (RSOR.path nike
+      q.fwd [.recipient q.receiver]) j i hi hj
+    (fun h0 => by
+      rw [RSOR.path_getElem! nike q.fwd _ 0 (by omega)]
+      exact ite_eq_right (by omega))
+    (le_of_eq_of_le hsz q.fwd.length_le)
+    (filler_size nike geom hrouting _ _)
+    (fun k => by
+      by_cases hk : k = j
+      · rw [hk, Function.update_self]
+        exact hU
+      · rw [Function.update_of_ne hk]
+        exact streamS.keystream_size _ _ _)
+    (fun m x => by
+      by_cases hk : m = j
+      · rw [hk, Function.update_self]
+        exact htg
+      · rw [Function.update_of_ne hk]
+        exact (Util.Bytes.size_ofVector _).trans hmactag)
+    (fun k => (blindElem_size nike _ _ k).trans ha) hB)
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx
