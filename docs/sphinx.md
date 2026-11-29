@@ -1280,7 +1280,14 @@ encryption only, of its block at the sender (`swapFreshViewTAt_enc`, with `swapF
 `swapFreshW`, `swapFreshViewE`, `swapFreshGoodP`); the onion built like a reply layer does not
 read that key (`swapReplyViewTAt_congr`, with `swapReplyPlain`, `swapReplyViewE`,
 `swapReplyGoodP`). Both rest on `swapPay_keys`, `swapPay_peels` and `swapHops_size`. The
-keystream step at the sender and the last-layer comparison are not started. The split of the draws
+keystream step is there for both worlds (`swapFresh_pay_evalDistEq_prg`,
+`swapReply_pay_evalDistEq_prg`): the payload game with the ideal cipher reads the sender's
+header key and IV through its keystream only (`swapFreshPay_ideal_eq`,
+`swapReplyPay_ideal_eq`), so it is the real experiment of the keystream generator for an
+adversary that plays the world from the keystream it is given (`swapFreshMS`,
+`swapFreshPlainS`, `swapFreshViewS`; `swapReplyMS`, `swapReplyPlainS`, `swapReplyViewS`, whose
+headers are the closed form `backHdrFn`). The steps are not yet joined into one bound, and
+the comparison of the two worlds from a uniform keystream is not started. The split of the draws
 and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU←
