@@ -1173,7 +1173,9 @@ reads the forward path's draw only (`onionOfStream_last`). The last-hop relay of
 proof and its closed forms (`lastRelay`, `hdrRelay_eq_lastRelay`, `hdrRelay_onion_last`) now
 take a patch, so world 1 at the exit is a game against that relay under world 1's patch
 (`backRun1_last`): the relay's reply under the exit's header is replaced by the onion sent on,
-and the sender refuses the header that goes with it. Not yet ported: that patch absorbed into
+and the sender refuses the header that goes with it. The header that patch is keyed on, the
+header of the onion's last layer, is the relay's header: the bytes under its tag, then the tag
+(`onionMsgStream_size_last`, `onionOfStream_last_hdr`). Not yet ported: that patch absorbed into
 the relay's answers (the reply becomes the onion sent on for the unchanged payload), the
 oracle form and that it asks once (`Protocols.RSOR.viaEnc_once` is general), that the rest of
 the game does not read the SURB's payload key, and the two encrypt-once games. The split of the draws and the comparison itself are

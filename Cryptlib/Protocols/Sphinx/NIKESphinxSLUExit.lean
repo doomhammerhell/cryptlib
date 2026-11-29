@@ -222,6 +222,67 @@ theorem onionBlock_last (q : RSOR.Request nike geom) (r : RSOR.Randomness nike g
   rw [show (RSOR.path nike q.fwd [.recipient q.receiver]).size - 1 - j = 0 by omega]
   rfl
 
+omit cipher h16 in
+include hvalid in
+/-- The bytes under the tag of the last hop of the forward path, its keystream given, have the
+length of a header without its tag, when the path's header builds. -/
+theorem onionMsgStream_size_last (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom)
+    (a : ByteArray) (K : List HopKeys) (j : ℕ) (U : ByteArray)
+    (hj : j + 1 = q.fwd.hops.length)
+    (hU : U.size = geom.routingInfoLength + geom.perHopRoutingInfoLength)
+    (ha : a.size = nike.publicKeySize) (hT : pathBuilds geom (RSOR.path nike q.fwd [.recipient
+        q.receiver]) 1) :
+    (onionMsgStream nike macS streamS geom q r a K j U).size
+      = 2 + nike.publicKeySize + geom.routingInfoLength := by
+  obtain ⟨hnnh, hper, hrouting, -, -⟩ := id hvalid
+  have hsz := RSOR.path_size nike q.fwd [.recipient q.receiver]
+  have hjP : j + 1 = (RSOR.path nike q.fwd [.recipient q.receiver]).size := hj.trans hsz.symm
+  have hnP : (RSOR.path nike q.fwd [.recipient q.receiver]).size ≤ geom.nrHops := le_of_eq_of_le
+      hsz q.fwd.length_le
+  have hks : ∀ k, ((Function.update (keysKs geom streamS K.toArray) j U) k).size =
+      geom.routingInfoLength + geom.perHopRoutingInfoLength := fun k => by
+    by_cases hk : k = j
+    · rw [hk, Function.update_self]
+      exact hU
+    · rw [Function.update_of_ne hk]
+      exact streamS.keystream_size _ _ _
+  have hge : ((blindElem nike a K.toArray) j).size = nike.publicKeySize :=
+    (blindElem_size nike _ _ _).trans ha
+  obtain ⟨F, hF⟩ := pathBuilds_fragment geom (RSOR.path nike q.fwd [.recipient q.receiver]) hT
+  rw [show (RSOR.path nike q.fwd [.recipient q.receiver]).size - 1 = j by rw [← hjP]; rfl] at hF
+  exact hdrMsg_size_last nike geom (Function.update (keysKs geom streamS K.toArray) j U)
+    (keysTag macS K.toArray) (blindElem nike a K.toArray) (RSOR.filler nike geom (RSOR.path nike
+        q.fwd [.recipient q.receiver]) r.1) (RSOR.path nike q.fwd [.recipient q.receiver]) j hjP
+    hnnh (by omega) hrouting hnP (filler_size nike geom hrouting _ _) hks hge F hF
+
+include hvalid hmactag h16 in
+/-- **The header of the last layer of the onion, the last hop's keystream, tag and encrypted
+block given**: the bytes under the tag, then the tag. -/
+theorem onionOfStream_last_hdr (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom)
+    (a : ByteArray) (K : List HopKeys) (j : ℕ) (U : ByteArray) (T : Vector UInt8 macS.tagSize)
+    (u : (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))) (hj : j + 1 =
+        q.fwd.hops.length) (hjk : j ≤ K.length)
+    (hU : U.size = geom.routingInfoLength + geom.perHopRoutingInfoLength)
+    (ha : a.size = nike.publicKeySize) (hT : pathBuilds geom (RSOR.path nike q.fwd [.recipient
+        q.receiver]) 1)
+    (hb : (RSOR.body nike macS kdfS streamS geom q r).size = geom.forwardPayloadLength) :
+    (onionOfStream nike cipher macS kdfS streamS geom j q r a K j U (Util.Bytes.ofVector T)
+        (Util.Bytes.ofVector u)).1
+      = Util.Bytes.toVecN _ (onionMsgStream nike macS streamS geom q r a K j U
+        ++ Util.Bytes.ofVector T) := by
+  have hsz := RSOR.path_size nike q.fwd [.recipient q.receiver]
+  have hjP : j + 1 = (RSOR.path nike q.fwd [.recipient q.receiver]).size := hj.trans hsz.symm
+  have hM := onionMsgStream_size_last nike macS streamS geom hvalid q r a K j U hj hU ha hT
+  rw [onionOfStream_eq_layerFn nike cipher macS kdfS streamS geom j q r a K j U
+      (Util.Bytes.ofVector T) (Util.Bytes.ofVector u) hvalid hmactag le_rfl (by omega) hjk hU
+      ((Util.Bytes.size_ofVector _).trans hmactag)
+      (by rw [Util.Bytes.size_ofVector]; exact h16) ha,
+    layerFn_last nike macS kdfS streamS geom hvalid q r
+      (Function.update (keysKs geom streamS K.toArray) j U) (keysTag macS K.toArray)
+      (keysEnc cipher K.toArray) (blindElem nike a K.toArray) j (Util.Bytes.ofVector T) u hjP hb
+      (pathBuilds_route nike geom q.fwd _ hT _) hM ((Util.Bytes.size_ofVector _).trans hmactag)]
+  rfl
+
 variable (W : Protocols.RSOR.BackSwap (sphinx nike cipher macS kdfS streamS geom hvalid hmactag
   h16))
 
