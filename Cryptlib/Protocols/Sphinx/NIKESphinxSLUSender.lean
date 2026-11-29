@@ -3459,6 +3459,123 @@ theorem swapPair_le_stream (names : Role → Name) (A : (Protocols.RSOR.swapPair
       A).prEvent_eq (fun b => b = true)] at p1
   exact key _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hk m0 m1 p0 p1
 
+/-! ## The two worlds from a uniform keystream -/
+
+omit nike cipher macS kdfS streamS geom hvalid hmactag h16 in
+/-- **The one-decryption oracle is determined by what its relay does under the patch.** Two
+relays that decrypt under the header `H` give the same oracle when, on the onions with that
+header, their steps and their replies are the same once patched. -/
+theorem withDec_eq_of_patch {S : Protocols.RSOR.Scheme} {L : ℕ} (ρ : Role) (H : S.Header)
+    (key : S.Onion → Vector UInt8 L)
+    (step step' : S.Onion → Vector UInt8 L → Option S.Step)
+    (rep rep' : S.Msg → S.Onion → Vector UInt8 L → Option (S.Name × S.Onion))
+    (proc : Role → S.Onion → Option S.Step)
+    (reply : Role → S.Msg → S.Onion → Option (S.Name × S.Onion))
+    (dec dec' : Vector UInt8 L → Vector UInt8 L) (patch : Protocols.RSOR.Patch S)
+    (hstep : ∀ o, o.1 = H →
+      patch.proc ρ o (step o (dec (key o))) = patch.proc ρ o (step' o (dec' (key o))))
+    (hrep : ∀ msg o, o.1 = H →
+      patch.reply ρ msg o (rep msg o (dec (key o)))
+        = patch.reply ρ msg o (rep' msg o (dec' (key o)))) :
+    Protocols.RSOR.withDec ρ H key step rep proc reply dec patch
+      = Protocols.RSOR.withDec ρ H key step' rep' proc reply dec' patch := by
+  unfold Protocols.RSOR.withDec
+  funext t
+  refine StateT.ext fun log => ?_
+  rcases t with (u | ⟨h, o⟩) | ⟨h, msg, o⟩
+  · simp [Protocols.RSOR.oracle]
+  · rw [Protocols.RSOR.oracle_process_run, Protocols.RSOR.oracle_process_run]
+    by_cases hc : h = ρ ∧ o.1 = H
+    · obtain ⟨rfl, ho⟩ := hc
+      simp only [ho, and_self, ite_true, pure_bind, hstep o ho]
+    · simp only [ite_eq_right hc]
+  · rw [Protocols.RSOR.oracle_answer_run, Protocols.RSOR.oracle_answer_run]
+    by_cases hc : h = ρ ∧ o.1 = H
+    · obtain ⟨rfl, ho⟩ := hc
+      simp only [ho, and_self, ite_true, map_pure, hrep msg o ho]
+    · simp only [ite_eq_right hc]
+
+omit cipher kdfS hvalid hmactag h16 in
+set_option maxHeartbeats 2000000 in
+/-- **A relay hands over the commands its keystream shows.** Whatever a relay with the keys
+`t` answers for a packet whose tag is right, the commands in its answer are those the packet's
+routing information parses to under the relay's keystream. -/
+theorem procD_cmds {L : ℕ} (t : HopKeys) (D : HopKeys → Vector UInt8 L → Vector UInt8 L)
+    (pkt : ByteArray) (cmds : List RoutingCommand)
+    (h1 : ¬ pkt.size < 2 + nike.publicKeySize + geom.routingInfoLength + macLength)
+    (hver : (pkt.extract 0 2).data = v0AD.data)
+    (hmac : (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector t.headerMAC)
+        (pkt.extract 0 (2 + nike.publicKeySize + geom.routingInfoLength)))).data
+      = (pkt.extract (2 + nike.publicKeySize + geom.routingInfoLength)
+        (2 + nike.publicKeySize + geom.routingInfoLength + macLength)).data)
+    (hparse : parseAll ((xorBytes (pkt.extract (2 + nike.publicKeySize)
+          (2 + nike.publicKeySize + geom.routingInfoLength)
+        ++ ⟨Array.replicate geom.perHopRoutingInfoLength 0⟩)
+        (streamS.keystream (Util.Bytes.ofVector t.headerEncryption)
+          (Util.Bytes.ofVector t.headerEncryptionIV)
+          (pkt.extract (2 + nike.publicKeySize)
+            (2 + nike.publicKeySize + geom.routingInfoLength)
+          ++ (⟨Array.replicate geom.perHopRoutingInfoLength 0⟩ : ByteArray)).size)).extract 0
+        geom.perHopRoutingInfoLength) = .ok cmds)
+    (hnext : cmds.findSome? RSOR.nextHop = none)
+    (r : Option ByteArray × Vector UInt8 32 × List RoutingCommand × Option ByteArray)
+    (hr : procD nike macS streamS geom (fun _ => .ok t) D pkt = some r) : r.2.2.1 = cmds := by
+  have key : procD nike macS streamS geom (fun _ => .ok t) D pkt = none
+      ∨ ∃ p tg, procD nike macS streamS geom (fun _ => .ok t) D pkt = some (p, tg, cmds, none) := by
+    unfold procD unwrapNIKEDec
+    rw [dite_eq_right h1]
+    simp only [hver, ne_eq, not_true_eq_false, ↓reduceIte, bind, Except.bind, pure, Except.pure,
+      hmac, hparse]
+    generalize hfs : List.findSome? _ cmds = o
+    obtain rfl : o = none := hfs.symm.trans hnext
+    dsimp only
+    generalize hany : List.any cmds _ = sr
+    by_cases hsz : (if (pkt.extract (2 + nike.publicKeySize + geom.routingInfoLength + macLength)
+        pkt.size).size > 0 then blockDec D t (pkt.extract (2 + nike.publicKeySize +
+        geom.routingInfoLength + macLength) pkt.size) else (pkt.extract (2 + nike.publicKeySize +
+        geom.routingInfoLength + macLength) pkt.size)).size < geom.payloadTagLength
+    · left
+      simp only [hsz, ↓reduceIte]
+      rfl
+    · cases sr with
+      | true =>
+        right
+        refine ⟨some (if (pkt.extract (2 + nike.publicKeySize + geom.routingInfoLength + macLength)
+            pkt.size).size > 0 then blockDec D t (pkt.extract (2 + nike.publicKeySize +
+            geom.routingInfoLength + macLength) pkt.size) else (pkt.extract (2 + nike.publicKeySize
+            + geom.routingInfoLength + macLength) pkt.size)), (Primitives.Hash.Sha512.sha512_256
+            (pkt.extract 2 (2 + nike.publicKeySize))), ?_⟩
+        simp only [hsz, ↓reduceIte]
+        rfl
+      | false =>
+        by_cases hz : ((if (pkt.extract (2 + nike.publicKeySize + geom.routingInfoLength +
+            macLength) pkt.size).size > 0 then blockDec D t (pkt.extract (2 + nike.publicKeySize +
+            geom.routingInfoLength + macLength) pkt.size) else (pkt.extract (2 + nike.publicKeySize
+            + geom.routingInfoLength + macLength) pkt.size)).extract 0
+            geom.payloadTagLength).data.all (· == 0) = true
+        · right
+          refine ⟨some ((if (pkt.extract (2 + nike.publicKeySize + geom.routingInfoLength +
+              macLength) pkt.size).size > 0 then blockDec D t (pkt.extract (2 + nike.publicKeySize
+              + geom.routingInfoLength + macLength) pkt.size) else (pkt.extract (2 +
+              nike.publicKeySize + geom.routingInfoLength + macLength) pkt.size)).extract
+              geom.payloadTagLength (if (pkt.extract (2 + nike.publicKeySize +
+              geom.routingInfoLength + macLength) pkt.size).size > 0 then blockDec D t (pkt.extract
+              (2 + nike.publicKeySize + geom.routingInfoLength + macLength) pkt.size) else
+              (pkt.extract (2 + nike.publicKeySize + geom.routingInfoLength + macLength)
+              pkt.size)).size), (Primitives.Hash.Sha512.sha512_256 (pkt.extract 2 (2 +
+              nike.publicKeySize))), ?_⟩
+          simp only [hsz, hz, ↓reduceIte, Bool.not_true, Bool.false_eq_true]
+          rfl
+        · left
+          simp only [hsz, hz, ↓reduceIte, Bool.not_false, Bool.false_eq_true]
+          rfl
+  rcases key with h | ⟨p, tg, h⟩
+  · rw [h] at hr
+    cases hr
+  · rw [h] at hr
+    cases hr
+    rfl
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx

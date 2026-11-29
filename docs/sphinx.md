@@ -1292,7 +1292,29 @@ advantage of each world's adversary against the keystream generator, and the dis
 the two games played from a uniform keystream at the sender. That last distance is what is
 left: from a uniform keystream and an ideal payload cipher the two worlds should be equal in
 distribution, by a shift of the head of the keystream and a bijection on the payload block.
-It is not started. The split of the draws
+Two lemmas for it are there: `withDec_eq_of_patch` (two relays that decrypt under one header
+give the same oracle when their steps and replies under that header are the same once
+patched) and `procD_cmds` (whatever a relay answers, its commands are those the routing
+information parses to under its keystream). The plan for the rest, with what it uses:
+
+1. The headers. The fresh onion's layers are `layerFn` (`onionOfStream_eq_layerFn`,
+   `layerFn_eq`), so their headers are `layerHdr` over the path that ends in the recipient;
+   the other world's are `backHdrFn`, which is `layerHdr` over the path that ends in the reply
+   command. With the head of the sender's keystream shifted by the difference of what the two
+   last hops mask, the bytes under the sender's tag are the same (`hdrMsg_shift_last`), so the
+   tag is, and so are all layers' headers (`layerHdr_front`).
+2. The payload. The fresh onion's first payload is the ideal cipher's block under the hops in
+   front (`encTrace`), which is a uniform block: a run of encryptions loses nothing
+   (`cipher.roundTrip`, as `evalDistEq_payUp` for KEM Sphinx).
+3. The sender's answers. The patch refuses the one header the sender would answer, so its
+   steps are the same. It replies to nothing under that header: in the fresh world the block
+   has no reply block (`procD_join_last`, `body_get_zero`) and any other block does not begin
+   with the zero tag, off a bad draw; in the other world the commands are a reply command
+   (`procD_cmds`), to which `replyOf` does not reply.
+4. The draws: the shifted keystream is uniform (`maskVec_bijective`), the fresh onion's
+   message and receiver are not read, and the two games are the same run off the draws that
+   are not good (`abs_prEvent_bind_sub_le_bad`).
+5. The statement of SLU← for NIKE Sphinx without the `swapPair` term. The split of the draws
 and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU←
