@@ -195,33 +195,48 @@ theorem lastRelay_exit (procO : Role → Onion geom → Option (Protocols.RSOR.S
         rfl))
 
 omit hvalid hmactag h16 in
+/-- The layer `i` of an onion whose last hop's keystream, tag and encrypted block are given,
+from the forward path's draw. It does not read the sender's payload. -/
+def exitOnion (i : ℕ) (q : RSOR.Request nike geom) (f : RSOR.Draw nike geom) (a : ByteArray)
+    (ks : List HopKeys) (j : ℕ) (U tag e : ByteArray) : Onion geom :=
+  match nikePktFn geom (Function.update (keysKs geom streamS ks.toArray) j U)
+      (Function.update (keysTag macS ks.toArray) j fun _ => tag)
+      (Function.update (keysEnc cipher ks.toArray) j fun _ => e) (blindElem nike a ks.toArray)
+      (RSOR.filler nike geom (RSOR.path nike q.fwd [.recipient q.receiver]) f) (RSOR.path nike
+          q.fwd [.recipient q.receiver])
+      (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray) with
+  | some pkt => split geom (peels nike cipher streamS geom ks i pkt)
+  | none => default
+
+omit hvalid hmactag h16 in
 /-- **The onion with the last hop's encryption given does not read the sender's payload**
-beyond its length: of the randomness it reads the forward path's draw. -/
-theorem onionOfStream_last (i : ℕ) (q : RSOR.Request nike geom) (r r' : RSOR.Randomness nike geom)
-    (a : ByteArray) (ks : List HopKeys) (j : ℕ) (U tag e : ByteArray)
-    (hj : j + 1 = (RSOR.path nike q.fwd [.recipient q.receiver]).size) (h1 : r.1 = r'.1)
-    (hb : (RSOR.body nike macS kdfS streamS geom q r).size
-      = (RSOR.body nike macS kdfS streamS geom q r').size) :
+beyond its length: it is `exitOnion` on the forward path's draw. -/
+theorem onionOfStream_last (i : ℕ) (q : RSOR.Request nike geom) (r : RSOR.Randomness nike geom)
+    (a : ByteArray) (ks : List HopKeys) (j : ℕ) (U tag e : ByteArray) (hj : j + 1 = (RSOR.path nike
+        q.fwd [.recipient q.receiver]).size)
+    (hb : (RSOR.body nike macS kdfS streamS geom q r).size = geom.forwardPayloadLength) :
     onionOfStream nike cipher macS kdfS streamS geom i q r a ks j U tag e
-      = onionOfStream nike cipher macS kdfS streamS geom i q r' a ks j U tag e := by
+      = exitOnion nike cipher macS streamS geom i q r.1 a ks j U tag e := by
+  have hz : (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray).size
+      = geom.forwardPayloadLength := Array.size_replicate
   have hE := encTrace_front (Function.update (keysEnc cipher ks.toArray) j fun _ => e)
-    (Function.update (keysEnc cipher ks.toArray) j fun _ => e)
-    (RSOR.path nike q.fwd [.recipient q.receiver]).size
-    (RSOR.path nike q.fwd [.recipient q.receiver]).size
+    (Function.update (keysEnc cipher ks.toArray) j fun _ => e) (RSOR.path nike q.fwd [.recipient
+        q.receiver]).size (RSOR.path nike q.fwd [.recipient q.receiver]).size
     ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray)
       ++ RSOR.body nike macS kdfS streamS geom q r)
     ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray)
-      ++ RSOR.body nike macS kdfS streamS geom q r') j (by omega) (by omega) (fun _ _ => rfl)
+      ++ (⟨Array.replicate geom.forwardPayloadLength 0⟩ : ByteArray)) j (by omega) (by omega)
+    (fun _ _ => rfl)
     ((encTrace_const _ _ _ e j (by omega) fun b =>
         congrFun (Function.update_self j (fun _ => e) (keysEnc cipher ks.toArray)) b).trans
       (encTrace_const _ _ _ e j (by omega) fun b =>
         congrFun (Function.update_self j (fun _ => e) (keysEnc cipher ks.toArray)) b).symm)
     j le_rfl
   rw [Nat.sub_add_cancel (by omega)] at hE
-  unfold onionOfStream nikePktFn
-  rw [h1, hb]
+  unfold onionOfStream exitOnion nikePktFn
   unfold encTrace at hE
-  rw [hE]
+  rw [ite_pos_inst _ hb, ite_pos_inst _ hz, hE]
+  rfl
 
 omit hvalid hmactag h16 in
 /-- The block the last hop of the forward path encrypts is the sender's: the zero tag and the
@@ -813,6 +828,234 @@ theorem backRun1_enc {names : Role → Name} {A : (Protocols.RSOR.backwardWith W
       · exact (congrArg (Option.map _) (ite_neg_inst _ hy)).trans (ite_neg_inst _ hy).symm
     · refine (ite_neg_inst _ (fun h2 => hc ⟨h2.1, (Option.some.inj h2.2).symm.trans hHx⟩)).trans
         ((ite_neg_inst _ hc).trans (ite_neg_inst _ hc).symm)
+
+/-- **The game the two worlds share at the exit.** The relay answers the header of its layer of
+the adversary's onion: it delivers the sender's message for the unchanged payload, and replies
+to the first relay of the backward path with the header `hdr0` and the block `enc` gives for
+the padded message. The sender refuses `refuse`. Of the challenger's randomness the game reads
+the forward path's draw `f`. -/
+def backExitRun {Oth : Type} {names : Role → Name}
+    {A : (Protocols.RSOR.backwardWith W).Adversary} (x : (PropStrX nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names Oth A)) (f : RSOR.Draw
+        nike geom)
+    (U : KEMSphinx.Keystream geom) (u : (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength))) (refuse hdr0 : Vector UInt8 geom.headerLength)
+    (enc : (Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength)) → (Vector UInt8
+        (geom.payloadTagLength + geom.forwardPayloadLength))) : ProbComp Bool :=
+  (simulateQ (Protocols.RSOR.withEnc (S := 𝒮) Role.relay (Util.Bytes.toVecN _ (Util.Bytes.ofVector
+      (Util.Bytes.toVecN (2 + nike.publicKeySize + geom.routingInfoLength) (onionMsgStream nike
+      macS streamS geom x.2.2.c.req ((f, default, default, default) : RSOR.Randomness nike geom)
+      (groupElem nike (drawKey nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names x.2.2) (drawKeys nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x)
+      default) default).toArray 0) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag
+      h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default) default)
+      (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+      W) .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names)
+      x.2.2) (Util.Bytes.ofVector U))) ++ Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1)
+      (Util.Bytes.ofVector (Util.Bytes.toVecN (2 + nike.publicKeySize + geom.routingInfoLength)
+      (onionMsgStream nike macS streamS geom x.2.2.c.req ((f, default, default, default) :
+      RSOR.Randomness nike geom) (groupElem nike (drawKey nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x.2.2) (drawKeys nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace
+      nike cipher macS kdfS streamS geom hvalid hmactag h16 W names) (propPayRest nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay
+      nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay
+      names x) default) default).toArray 0) (drawKeys nike cipher macS kdfS streamS geom hvalid
+      hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS
+      streamS geom hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS
+      kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default)
+      default) (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W names) x.2.2) (Util.Bytes.ofVector U)))))))
+      (fun (h : Role) (o : Onion geom) => if h = Role.sender ∧ o.1 = refuse then none
+        else if h = Role.relay ∧ o.1 = (Util.Bytes.toVecN _ (Util.Bytes.ofVector (Util.Bytes.toVecN
+            (2 + nike.publicKeySize + geom.routingInfoLength) (onionMsgStream nike macS streamS
+            geom x.2.2.c.req ((f, default, default, default) : RSOR.Randomness nike geom)
+            (groupElem nike (drawKey nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.backwardWith W) .relay names x.2.2) (drawKeys nike cipher macS kdfS
+            streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace
+            nike cipher macS kdfS streamS geom hvalid hmactag h16 W names) (propPayRest nike cipher
+            macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names
+            (propStrPay nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.backwardWith W) .relay names x) default) default).toArray 0) (drawKeys
+            nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W)
+            .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names)
+            (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default)
+            default) (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 W names) x.2.2) (Util.Bytes.ofVector U))) ++
+            Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (Util.Bytes.ofVector
+            (Util.Bytes.toVecN (2 + nike.publicKeySize + geom.routingInfoLength) (onionMsgStream
+            nike macS streamS geom x.2.2.c.req ((f, default, default, default) : RSOR.Randomness
+            nike geom) (groupElem nike (drawKey nike cipher macS kdfS streamS geom hvalid hmactag
+            h16 (Protocols.RSOR.backwardWith W) .relay names x.2.2) (drawKeys nike cipher macS kdfS
+            streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace
+            nike cipher macS kdfS streamS geom hvalid hmactag h16 W names) (propPayRest nike cipher
+            macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names
+            (propStrPay nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.backwardWith W) .relay names x) default) default).toArray 0) (drawKeys
+            nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W)
+            .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names)
+            (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default)
+            default) (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 W names) x.2.2) (Util.Bytes.ofVector U))))))) then
+          (if o.2 = u then some (Protocols.RSOR.Step.deliver x.2.2.c.req.msg x.2.2.c.req.receiver)
+              else none)
+        else (fun h o => if h = Role.relay then stepOf geom (noneAns nike cipher macS kdfS streamS
+            geom x.2.2.k.2 (drawElem nike cipher macS kdfS streamS geom hvalid hmactag h16
+            (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS
+            geom hvalid hmactag h16 W names) x.2.2) (join o)) else RSOR.proc nike cipher macS kdfS
+            streamS geom (x.2.2.keys h).2 o) h o)
+      (fun h msg o => if h = Role.relay then replyOf cipher geom msg (noneAns nike cipher macS kdfS
+          streamS geom x.2.2.k.2 (drawElem nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS
+          geom hvalid hmactag h16 W names) x.2.2) (join o)) else RSOR.reply nike cipher macS kdfS
+          streamS geom (x.2.2.keys h).2 msg o)
+      (fun (msg : Msg geom) (_ : Onion geom) => Util.Bytes.toVecN
+        (geom.payloadTagLength + geom.forwardPayloadLength)
+        ((⟨Array.replicate geom.payloadTagLength 0⟩ : ByteArray) ++ KEMSphinx.RSOR.pad geom msg))
+      (fun (_ : Msg geom) (o : Onion geom) (y : (Vector UInt8 (geom.payloadTagLength +
+          geom.forwardPayloadLength))) =>
+        if o.2 = u then some ((x.2.2.c.req.back.hops[x.2.2.c.pos]).name, (hdr0, y)) else none)
+      enc {})
+    (A.guess x.2.2.st (exitOnion nike cipher macS streamS geom 0 x.2.2.c.req f (groupElem nike
+        (drawKey nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+        W) .relay names x.2.2) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default)
+        default).toArray 0) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default) default)
+        (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+        W) .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names)
+        x.2.2)
+      (Util.Bytes.ofVector U) (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1)
+          (onionMsgStream nike macS streamS geom x.2.2.c.req ((f, default, default, default) :
+          RSOR.Randomness nike geom) (groupElem nike (drawKey nike cipher macS kdfS streamS geom
+          hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x.2.2) (drawKeys nike
+          cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay
+          names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names)
+          (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+          geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default)
+          default).toArray 0) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS
+          geom hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS geom hvalid
+          hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS
+          kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x)
+          default) default) (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS
+          geom hvalid hmactag h16 W names) x.2.2) (Util.Bytes.ofVector U))))
+      (Util.Bytes.ofVector u)))).run' x.2.2.log
+
+set_option maxHeartbeats 4000000 in
+/-- **World 1 at the exit is that game**: the sender refuses the header that goes with the
+onion sent on, and the relay replies with that onion's header and block. This holds under the
+conditions of `backRun0_enc`. -/
+theorem back1_exitRun {names : Role → Name} {A : (Protocols.RSOR.backwardWith W).Adversary}
+    (x : (PropStrX nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names (RSOR.Randomness nike geom × W.X) A)) (U :
+        KEMSphinx.Keystream geom) (u v : (Vector UInt8 (geom.payloadTagLength +
+        geom.forwardPayloadLength))) (hp : x.2.2.c.pos.val = 0)
+    (hT : pathBuilds geom (RSOR.path nike x.2.2.c.req.fwd [.recipient x.2.2.c.req.receiver]) 1)
+    (hr : RSOR.Reliable nike cipher macS kdfS streamS geom x.2.2.c.req x.2.2.o.1)
+    (hbody : (RSOR.body nike macS kdfS streamS geom x.2.2.c.req x.2.2.o.1).size =
+        geom.forwardPayloadLength)
+    (hv : ¬ ((Util.Bytes.ofVector v).extract 0 geom.payloadTagLength).data.all (· == 0) = true) :
+    propStrRun nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+        W) .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names) A
+        (backMS1 nike cipher macS kdfS streamS geom hvalid hmactag h16 W) (backPlainS1 nike cipher
+        macS kdfS streamS geom hvalid hmactag h16 W) (backViewS1 nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 W) x U u v
+      = backExitRun nike cipher macS kdfS streamS geom hvalid hmactag h16 W x x.2.2.o.1.1 U u
+          (backRefuse nike cipher macS kdfS streamS geom hvalid hmactag h16 W x) (backSentOn nike
+          cipher macS kdfS streamS geom hvalid hmactag h16 W x).1
+        (fun _ => (backSentOn nike cipher macS kdfS streamS geom hvalid hmactag h16 W x).2) := by
+  have hJ := backPos_exit nike cipher macS kdfS streamS geom hvalid hmactag h16 W x.2.2 hp
+  have hfl : 0 < x.2.2.c.req.fwd.hops.length := List.length_pos_iff.2 x.2.2.c.req.fwd_ne
+  have hj0 : (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W names) x.2.2) + 1 = x.2.2.c.req.fwd.hops.length := by
+    rw [hJ]
+    omega
+  have hj := hj0.trans (RSOR.path_size nike x.2.2.c.req.fwd [.recipient x.2.2.c.req.receiver]).symm
+  have hMS : backMS1 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U = onionMsgStream
+      nike macS streamS geom x.2.2.c.req
+      ((x.2.2.o.1.1, default, default, default) : RSOR.Randomness nike geom) (groupElem nike
+          (drawKey nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names x.2.2) (drawKeys nike cipher macS kdfS
+          streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace
+          nike cipher macS kdfS streamS geom hvalid hmactag h16 W names) (propPayRest nike cipher
+          macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names
+          (propStrPay nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names x) default) default).toArray 0) (drawKeys
+          nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W)
+          .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names)
+          (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+          geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default) default)
+          (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16
+          (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS
+          geom hvalid hmactag h16 W names) x.2.2)
+      (Util.Bytes.ofVector U) := backMS1_exit nike cipher macS kdfS streamS geom hvalid hmactag h16
+          W x U hp
+  have hO : (backStrExitW1 nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U
+      (Util.Bytes.ofVector u)).onion = exitOnion nike cipher macS streamS geom 0 x.2.2.c.req
+      x.2.2.o.1.1 (groupElem nike (drawKey nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names x.2.2) (drawKeys nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher
+      macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x)
+      default) default).toArray 0) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+      (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+      hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag
+      h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+      geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default) default)
+      (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+      W) .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names)
+      x.2.2)
+      (Util.Bytes.ofVector U) (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (backMS1
+          nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U))) (Util.Bytes.ofVector u) :=
+    onionOfStream_last nike cipher macS kdfS streamS geom 0 x.2.2.c.req x.2.2.o.1 (groupElem nike
+        (drawKey nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+        W) .relay names x.2.2) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default)
+        default).toArray 0) (drawKeys nike cipher macS kdfS streamS geom hvalid hmactag h16
+        (Protocols.RSOR.backwardWith W) .relay names (backPlace nike cipher macS kdfS streamS geom
+        hvalid hmactag h16 W names) (propPayRest nike cipher macS kdfS streamS geom hvalid hmactag
+        h16 (Protocols.RSOR.backwardWith W) .relay names (propStrPay nike cipher macS kdfS streamS
+        geom hvalid hmactag h16 (Protocols.RSOR.backwardWith W) .relay names x) default) default)
+        (drawPos nike cipher macS kdfS streamS geom hvalid hmactag h16 (Protocols.RSOR.backwardWith
+        W) .relay names (backPlace nike cipher macS kdfS streamS geom hvalid hmactag h16 W names)
+        x.2.2)
+      (Util.Bytes.ofVector U) (Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector x.1) (backMS1
+          nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U))) (Util.Bytes.ofVector u) hj
+          hbody
+  rw [backRun1_enc nike cipher macS kdfS streamS geom hvalid hmactag h16 W x U u v hp hT hr hbody
+      hv, hO]
+  unfold backExitRun propStrTag
+  rw [hMS]
 
 end Final
 

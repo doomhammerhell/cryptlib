@@ -1168,8 +1168,8 @@ the encryption of the padded message under the SURB's payload key (`backRun0_enc
 forward path's header builds, the onion and the reply can be built, the sender's payload has a
 payload's length, and the block for a changed payload has no zero tag. Towards showing that
 nothing else in that game reads the SURB's payload key: the onion with the last hop's
-encryption given does not read the sender's payload beyond its length, and of the randomness
-reads the forward path's draw only (`onionOfStream_last`). The last-hop relay of the TLU→
+encryption given does not read the sender's payload beyond its length; it is `exitOnion` on
+the forward path's draw (`onionOfStream_last`). The last-hop relay of the TLU→
 proof and its closed forms (`lastRelay`, `hdrRelay_eq_lastRelay`, `hdrRelay_onion_last`) now
 take a patch, so world 1 at the exit is a game against that relay under world 1's patch
 (`backRun1_last`): the relay's reply under the exit's header is replaced by the onion sent on,
@@ -1181,8 +1181,10 @@ of the onion sent on stands for the encryption, its header for the header of the
 layer, and the sender refuses the header that goes with it (`backRun1_enc`, with
 `ite_pos_inst`, `ite_neg_inst`). So at the exit the two worlds are one game on different
 arguments: the encryption (the cipher under the SURB's payload key, or a block), the header
-replied with, and the header refused. Not yet ported: that game as a definition and the two
-worlds as its instances on their draws, the oracle form and that it asks once
+replied with, and the header refused. That game is `backExitRun`: of the challenger's
+randomness it reads the forward path's draw only. World 1 at the exit is that game
+(`back1_exitRun`). Not yet ported: world 0 as that game, the two worlds' draws, the oracle
+form and that it asks once
 (`Protocols.RSOR.viaEnc_once` is general), that the rest of the game does not read the SURB's
 payload key, and the two encrypt-once games. The split of the draws and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
