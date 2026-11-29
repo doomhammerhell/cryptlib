@@ -1295,7 +1295,12 @@ distribution, by a shift of the head of the keystream and a bijection on the pay
 Two lemmas for it are there: `withDec_eq_of_patch` (two relays that decrypt under one header
 give the same oracle when their steps and replies under that header are the same once
 patched) and `procD_cmds` (whatever a relay answers, its commands are those the routing
-information parses to under its keystream). The plan for the rest, with what it uses:
+information parses to under its keystream). From the second: a relay given the last layer of
+a path hands over that hop's commands (`procD_cmds_append`, `procD_lastHdr_cmds`; the middle
+of the second's proof is that of `procD_lastHdr`), so it does not reply under the last layer
+of a path that ends in a reply command (`replyOf_join_reply`), nor under the last layer of a
+path to a recipient when the block it decrypts has no reply block (`replyOf_join_none`). That
+is step 3 below, but for its use. The plan for the rest, with what it uses:
 
 1. The headers. The fresh onion's layers are `layerFn` (`onionOfStream_eq_layerFn`,
    `layerFn_eq`), so their headers are `layerHdr` over the path that ends in the recipient;

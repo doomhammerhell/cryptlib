@@ -3576,6 +3576,229 @@ theorem procD_cmds {L : ℕ} (t : HopKeys) (D : HopKeys → Vector UInt8 L → V
     cases hr
     rfl
 
+omit cipher kdfS hvalid hmactag h16 in
+set_option maxHeartbeats 2000000 in
+/-- **A relay given a header and a payload hands over the commands the header parses to**,
+when the header's tag is right. -/
+theorem procD_cmds_append {L : ℕ} (t : HopKeys)
+    (D : HopKeys → Vector UInt8 L → Vector UInt8 L) (H P : ByteArray)
+    (cmds : List RoutingCommand) (hH : H.size = (2 + nike.publicKeySize + geom.routingInfoLength) +
+        macLength)
+    (hver : H.extract 0 2 = v0AD)
+    (hmac : Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector t.headerMAC) (H.extract 0 (2 +
+        nike.publicKeySize + geom.routingInfoLength)))
+      = H.extract (2 + nike.publicKeySize + geom.routingInfoLength) ((2 + nike.publicKeySize +
+          geom.routingInfoLength) + macLength))
+    (hparse : parseAll ((xorBytes (H.extract (2 + nike.publicKeySize) (2 + nike.publicKeySize +
+        geom.routingInfoLength)
+        ++ ⟨Array.replicate geom.perHopRoutingInfoLength 0⟩)
+        (streamS.keystream (Util.Bytes.ofVector t.headerEncryption)
+          (Util.Bytes.ofVector t.headerEncryptionIV)
+          (geom.routingInfoLength + geom.perHopRoutingInfoLength))).extract 0
+        geom.perHopRoutingInfoLength) = .ok cmds)
+    (hnext : cmds.findSome? RSOR.nextHop = none)
+    (r : Option ByteArray × Vector UInt8 32 × List RoutingCommand × Option ByteArray)
+    (hr : procD nike macS streamS geom (fun _ => .ok t) D (H ++ P) = some r) :
+    r.2.2.1 = cmds := by
+  have hz : (⟨Array.replicate geom.perHopRoutingInfoLength (0 : UInt8)⟩ : ByteArray).size
+      = geom.perHopRoutingInfoLength := Array.size_replicate
+  have ex : ∀ a b, b ≤ H.size → (H ++ P).extract a b = H.extract a b := fun a b hb =>
+    Util.Bytes.extract_append_of_le H P hb
+  have e4 : (H.extract (2 + nike.publicKeySize) (2 + nike.publicKeySize + geom.routingInfoLength)
+      ++ (⟨Array.replicate geom.perHopRoutingInfoLength 0⟩ : ByteArray)).size
+      = geom.routingInfoLength + geom.perHopRoutingInfoLength := by
+    rw [ByteArray.size_append, ByteArray.size_extract, hz]
+    omega
+  exact procD_cmds nike macS streamS geom t D (H ++ P) cmds
+    (by rw [ByteArray.size_append]; omega) (by rw [ex _ _ (by omega), hver])
+    (by rw [ex _ _ (by omega), ex _ _ (by omega), hmac])
+    (by rw [ex _ _ (by omega), e4]; exact hparse) hnext r hr
+
+omit cipher kdfS hvalid hmactag h16 in
+set_option maxHeartbeats 2000000 in
+/-- **A relay given the last layer of a path hands over that hop's commands**, whatever they
+are, when they name no next hop. The relay's keys give the layer's keystream and tag. -/
+theorem procD_lastHdr_cmds {L : ℕ} (t : HopKeys) (D : HopKeys → Vector UInt8 L → Vector UInt8 L)
+    (ks : ℕ → ByteArray) (tag : ℕ → ByteArray → ByteArray) (ge : ℕ → ByteArray)
+    (filler : ByteArray) (path : Array PathHop) (i : ℕ) (P : ByteArray)
+    (hi : i + 1 = path.size) (hnnh : geom.nextNodeHopLength = nextNodeHopLength)
+    (hle : geom.nextNodeHopLength ≤ geom.perHopRoutingInfoLength)
+    (hrouting : geom.routingInfoLength = geom.perHopRoutingInfoLength * geom.nrHops)
+    (hn : path.size ≤ geom.nrHops)
+    (hfill : filler.size = (geom.nrHops - path.size) * geom.perHopRoutingInfoLength)
+    (hks : ∀ k, (ks k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (htag : ∀ m x, (tag m x).size = macLength) (hge : (ge i).size = nike.publicKeySize)
+    (F : ByteArray) (hF : nikeFragment geom path ByteArray.empty i = .ok F)
+    (hnull : ∀ c ∈ path[i]!.commands, c ≠ .null)
+    (hnext : path[i]!.commands.findSome? RSOR.nextHop = none)
+    (hksi : streamS.keystream (Util.Bytes.ofVector t.headerEncryption)
+      (Util.Bytes.ofVector t.headerEncryptionIV)
+      (geom.routingInfoLength + geom.perHopRoutingInfoLength) = ks i)
+    (htagi : Util.Bytes.ofVector (macS.mac (Util.Bytes.ofVector t.headerMAC) (hdrMsg geom ks tag ge
+        filler path i)) = tag i (hdrMsg geom ks tag ge filler path i))
+    (r : Option ByteArray × Vector UInt8 32 × List RoutingCommand × Option ByteArray)
+    (hr : procD nike macS streamS geom (fun _ => .ok t) D
+      (layerHdr geom ks tag ge filler path i ++ P) = some r) :
+    r.2.2.1 = path[i]!.commands := by
+  obtain ⟨k, hk⟩ : ∃ k, geom.nrHops = i + 1 + k := ⟨geom.nrHops - (i + 1), by omega⟩
+  have e1 : geom.routingInfoLength = (i + 1) * geom.perHopRoutingInfoLength
+      + k * geom.perHopRoutingInfoLength := by
+    rw [hrouting, hk, Nat.mul_comm, Nat.add_mul]
+  have e2 : (i + 1) * geom.perHopRoutingInfoLength
+      = i * geom.perHopRoutingInfoLength + geom.perHopRoutingInfoLength := Nat.succ_mul _ _
+  have hjp : (i + 1) * geom.perHopRoutingInfoLength ≤ geom.routingInfoLength := by omega
+  have hFs : F.size = geom.perHopRoutingInfoLength :=
+    nikeFragment_size geom path _ i hnnh hle F hF
+  have hB : (if geom.nrHops > path.size then filler else ByteArray.empty).size = k *
+      geom.perHopRoutingInfoLength := by
+    by_cases hg : geom.nrHops > path.size
+    · rw [ite_eq_left hg, hfill, show geom.nrHops - path.size = k by omega]
+    · rw [ite_eq_right hg, show k = 0 by omega, Nat.zero_mul]
+      rfl
+  have hPd : (if i > 0 then KEMSphinx.padAt geom ks (i - 1) else ByteArray.empty).size = i *
+      geom.perHopRoutingInfoLength := padFront_size geom ks hks i hjp
+  have hFB : F.size + (if geom.nrHops > path.size then filler else ByteArray.empty).size =
+      ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (i + 1) *
+      geom.perHopRoutingInfoLength) := by
+    rw [hFs, hB]
+    omega
+  have hR : ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (i + 1) *
+      geom.perHopRoutingInfoLength) + (if i > 0 then KEMSphinx.padAt geom ks (i - 1) else
+      ByteArray.empty).size = geom.routingInfoLength := by
+    rw [hPd]
+    omega
+  have hU : (ks i).size = ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (i + 1) *
+      geom.perHopRoutingInfoLength) + (if i > 0 then KEMSphinx.padAt geom ks (i - 1) else
+      ByteArray.empty).size + geom.perHopRoutingInfoLength := by
+    rw [hks, hPd]
+    omega
+  have hm0 : (hdrMsg geom ks tag ge filler path i) = v0AD ++ ge i ++ (xorBytes (F ++ (if
+      geom.nrHops > path.size then filler else ByteArray.empty)) ((ks i).extract 0
+      ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (i + 1) *
+      geom.perHopRoutingInfoLength)) ++ (if i > 0 then KEMSphinx.padAt geom ks (i - 1) else
+      ByteArray.empty)) :=
+    (hdrMsg_last geom ks tag ge filler path i hi F hF).trans ByteArray.append_assoc
+  obtain ⟨b0, b1, -, -, b4, b5, b6⟩ := peel_bytes nike geom (ks i) (ge i) F (if geom.nrHops >
+      path.size then filler else ByteArray.empty) (if i > 0 then KEMSphinx.padAt geom ks (i - 1)
+      else ByteArray.empty) (tag i (hdrMsg geom ks tag ge filler path i))
+    ((geom.routingInfoLength + geom.perHopRoutingInfoLength) - (i + 1) *
+        geom.perHopRoutingInfoLength) hU hFB hR hge
+  have hL0 : layerHdr geom ks tag ge filler path i
+      = v0AD ++ ge i ++ (xorBytes (F ++ (if geom.nrHops > path.size then filler else
+          ByteArray.empty)) ((ks i).extract 0 ((geom.routingInfoLength +
+          geom.perHopRoutingInfoLength) - (i + 1) * geom.perHopRoutingInfoLength)) ++ (if i > 0
+          then KEMSphinx.padAt geom ks (i - 1) else ByteArray.empty)) ++ tag i (hdrMsg geom ks tag
+          ge filler path i) :=
+    congrArg (· ++ tag i (hdrMsg geom ks tag ge filler path i)) hm0
+  rw [htag i (hdrMsg geom ks tag ge filler path i)] at b5
+  rw [hL0] at hr
+  exact procD_cmds_append nike macS streamS geom t D _ P path[i]!.commands
+    (by rw [ByteArray.size_append, b6, htag]) b0
+    (by rw [b4, b5, ← hm0]; exact htagi)
+    (by
+      rw [hksi, peel_cmdBuf nike geom (ks i) (ge i) F (if geom.nrHops > path.size then filler
+          else ByteArray.empty) _ _ _ hU hFB hFs hR hge]
+      exact nikeFragment_parse_last geom path _ i hi hnull F hF) hnext r hr
+
+omit macS kdfS streamS hvalid hmactag h16 in
+set_option maxHeartbeats 2000000 in
+/-- **A relay does not reply under the last layer of a path that ends in a reply command.** -/
+theorem replyOf_join_reply {n : ℕ} (T : Vector UInt8 n) (U : ByteArray) (t : HopKeys)
+    (y : Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
+    (ks : ℕ → ByteArray) (tag : ℕ → ByteArray → ByteArray) (ge : ℕ → ByteArray)
+    (filler : ByteArray) (path : Array PathHop) (i : ℕ) (o : Onion geom)
+    (hi : i + 1 = path.size) (hnnh : geom.nextNodeHopLength = nextNodeHopLength)
+    (hle : geom.nextNodeHopLength ≤ geom.perHopRoutingInfoLength)
+    (hrouting : geom.routingInfoLength = geom.perHopRoutingInfoLength * geom.nrHops)
+    (hn : path.size ≤ geom.nrHops)
+    (hfill : filler.size = (geom.nrHops - path.size) * geom.perHopRoutingInfoLength)
+    (hks : ∀ k, (ks k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (htag : ∀ m x, (tag m x).size = macLength) (hge : (ge i).size = nike.publicKeySize)
+    (F : ByteArray) (hF : nikeFragment geom path ByteArray.empty i = .ok F)
+    (id : Vector UInt8 16) (hcmd : path[i]!.commands = [RoutingCommand.surbReply id])
+    (hksi : ks i = U)
+    (htagi : tag i (hdrMsg geom ks tag ge filler path i) = Util.Bytes.ofVector T)
+    (ho : Util.Bytes.ofVector o.1 = layerHdr geom ks tag ge filler path i) (m : Msg geom) :
+    replyOf cipher geom m (procD nike (Primitives.MAC.MAC.const T) (constStream U) geom
+      (fun _ => .ok t) (fun _ _ => y) (join o)) = none := by
+  have hksi' : (constStream U).keystream (Util.Bytes.ofVector t.headerEncryption)
+      (Util.Bytes.ofVector t.headerEncryptionIV) (geom.routingInfoLength +
+          geom.perHopRoutingInfoLength) = ks i := by
+    have h := Util.Bytes.extract_append_left (ks i) (⟨Array.replicate (geom.routingInfoLength +
+        geom.perHopRoutingInfoLength) 0⟩ : ByteArray)
+    rw [hks i] at h
+    rw [← hksi]
+    exact h
+  unfold join
+  rw [ho]
+  generalize hres : procD nike (Primitives.MAC.MAC.const T) (constStream U) geom
+    (fun _ => .ok t) (fun _ _ => y)
+    (layerHdr geom ks tag ge filler path i ++ Util.Bytes.ofVector o.2) = res
+  cases res with
+  | none => rfl
+  | some r =>
+    have hc := procD_lastHdr_cmds nike (Primitives.MAC.MAC.const T) (constStream U) geom t
+      (fun _ _ => y) ks tag ge filler path i (Util.Bytes.ofVector o.2) hi hnnh hle hrouting hn
+      hfill hks htag hge F hF
+      (by
+        rw [hcmd]
+        intro c hc
+        rw [List.mem_singleton] at hc
+        rw [hc]
+        intro hcon
+        cases hcon)
+      (by rw [hcmd]; rfl) hksi' htagi.symm r hres
+    obtain ⟨p, tg, c, f⟩ := r
+    dsimp only at hc
+    rw [hc, hcmd]
+    cases p <;> cases f <;> rfl
+
+omit macS kdfS streamS hvalid hmactag h16 in
+set_option maxHeartbeats 2000000 in
+/-- **A relay does not reply under the last layer of a path to a recipient, when the block it
+decrypts has no reply block**: its tag is not zero, or the byte after its tag is zero. -/
+theorem replyOf_join_none {n : ℕ} (T : Vector UInt8 n) (U : ByteArray) (t : HopKeys)
+    (y : Vector UInt8 (geom.payloadTagLength + geom.forwardPayloadLength))
+    (ks : ℕ → ByteArray) (tag : ℕ → ByteArray → ByteArray) (ge : ℕ → ByteArray)
+    (filler : ByteArray) (path : Array PathHop) (i : ℕ) (o : Onion geom)
+    (hi : i + 1 = path.size) (hnnh : geom.nextNodeHopLength = nextNodeHopLength)
+    (hle : geom.nextNodeHopLength ≤ geom.perHopRoutingInfoLength)
+    (hrouting : geom.routingInfoLength = geom.perHopRoutingInfoLength * geom.nrHops)
+    (hn : path.size ≤ geom.nrHops)
+    (hfill : filler.size = (geom.nrHops - path.size) * geom.perHopRoutingInfoLength)
+    (hks : ∀ k, (ks k).size = (geom.routingInfoLength + geom.perHopRoutingInfoLength))
+    (htag : ∀ m x, (tag m x).size = macLength) (hge : (ge i).size = nike.publicKeySize)
+    (F : ByteArray) (hF : nikeFragment geom path ByteArray.empty i = .ok F)
+    (rc : Name) (hcmd : path[i]!.commands = [RoutingCommand.recipient rc])
+    (hksi : ks i = U)
+    (htagi : tag i (hdrMsg geom ks tag ge filler path i) = Util.Bytes.ofVector T)
+    (ho : Util.Bytes.ofVector o.1 = layerHdr geom ks tag ge filler path i)
+    (hL : 0 < geom.payloadTagLength + geom.forwardPayloadLength) (m : Msg geom)
+    (hy : ¬ ((Util.Bytes.ofVector y).extract 0 geom.payloadTagLength).data.all (· == 0) = true
+      ∨ ((Util.Bytes.ofVector y).extract geom.payloadTagLength
+        (geom.payloadTagLength + geom.forwardPayloadLength)).get! 0 = 0) :
+    replyOf cipher geom m (procD nike (Primitives.MAC.MAC.const T) (constStream U) geom
+      (fun _ => .ok t) (fun _ _ => y) (join o)) = none := by
+  rw [procD_join_last nike geom T U t y ks tag ge filler path i o hi hnnh hle hrouting hn hfill
+    hks htag hge F hF
+    (by
+      rw [hcmd]
+      intro c hc
+      rw [List.mem_singleton] at hc
+      rw [hc]
+      intro hcon
+      cases hcon)
+    (by rw [hcmd]; rfl) (by rw [hcmd]; rfl) hksi htagi ho hL]
+  by_cases hz : ((Util.Bytes.ofVector y).extract 0 geom.payloadTagLength).data.all (· == 0) = true
+  · rw [ite_eq_left hz]
+    rcases hy with h | h0
+    · exact absurd hz h
+    · exact ite_eq_right fun h => by
+        rw [h0] at h
+        exact absurd h.2 (by decide)
+  · rw [ite_eq_right hz]
+    rfl
+
 end Final
 
 end Cryptlib.Protocols.Sphinx.NIKESphinx
