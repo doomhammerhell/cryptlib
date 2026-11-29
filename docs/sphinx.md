@@ -1510,9 +1510,13 @@ of NIKE Sphinx (`propAdvOf`, `NIKESphinxPay.lean`):
    (`swapMid_filler`) and keeps the draws uniform (`evalDistEq_swapFiller`). So on the draws
    of the hybrid with the role handled, the fresh-secret side shows that hybrid's world
    (`tailFrontSwapW`, `tailFrontSwapW_mid`), off the draws on which the forward path's
-   header or the middle world's onion does not build (`tailFrontMidBad`). Left for a step:
-   the two games as draws (the fresh-secret side through `evalDistEq_swapFiller`), and the
-   step's bound from the pieces. Two
+   header or the middle world's onion does not build (`tailFrontMidBad`). The two games as draws
+   (`tailFrontIdealDone_evalDistEq`; `tailFrontDropTrue_evalDistEq`, from
+   `tailFrontDrawOf_redraw` and `tailFrontCore_evalDistEq`) give the last comparison of a
+   step (`tailFront_uniform_le`): the advantage of `tailFrontDropAdv` in `dropGame` and the
+   chance of `tailFrontMidBad`. **One step of the hybrid is bounded** (`tailFront_step_le`).
+   Left for STI↔: the sum of the two steps, one for each role, and the final statement from
+   the two halves. Two
    points on the step, the first already used. First, the key game needs a place
    for the
    role's key on every challenge, also when the hop before the shown layer has the other role
