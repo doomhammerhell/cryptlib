@@ -1286,8 +1286,13 @@ header key and IV through its keystream only (`swapFreshPay_ideal_eq`,
 `swapReplyPay_ideal_eq`), so it is the real experiment of the keystream generator for an
 adversary that plays the world from the keystream it is given (`swapFreshMS`,
 `swapFreshPlainS`, `swapFreshViewS`; `swapReplyMS`, `swapReplyPlainS`, `swapReplyViewS`, whose
-headers are the closed form `backHdrFn`). The steps are not yet joined into one bound, and
-the comparison of the two worlds from a uniform keystream is not started. The split of the draws
+headers are the closed form `backHdrFn`). The steps are joined in `swapPair_le_stream`: the
+advantage in telling the two onions apart is at most the terms above for each of the two, the
+advantage of each world's adversary against the keystream generator, and the distance between
+the two games played from a uniform keystream at the sender. That last distance is what is
+left: from a uniform keystream and an ideal payload cipher the two worlds should be equal in
+distribution, by a shift of the head of the keystream and a bijection on the payload block.
+It is not started. The split of the draws
 and the comparison itself are
 not done. On the backward path the comparison is to follow TLU→'s last
 one, with its blinding game; at the exit it is a step on one encryption, as for KEM Sphinx. SLU←
