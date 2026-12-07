@@ -70,7 +70,7 @@ def runSigGen (r : IO.Ref Nat) : IO Unit := do
     let mu ← IO.ofExcept (if mode == "mu" then do pure (toVecN 64 (← field j "mu_hex")) else do
       pure ((prims P).hashMessage tr (← messageOf j)))
     let rhoDP := (prims P).hashPrivateSeed key (toVecN 32 rndB) mu
-    let got := (fipsSignLoop P (prims P) sk ((prims P).expandA rho) mu rhoDP maxAttempts).map
+    let got := (fipsSignLoop P (prims P) ops sk ((prims P).expandA rho) mu rhoDP maxAttempts).map
       (sigBytes P)
     report r name (got == some want)
 
@@ -83,7 +83,7 @@ def runSigVer (r : IO.Ref Nat) : IO Unit := do
     let want ← IO.ofExcept (do (← j.getObjVal? "want_pass").getBool?)
     let (rho, t1) := pkDecode P pkB
     let got := match sigDecode P sigB with
-      | some (c, z, h) => fipsVerify P (prims P) ⟨rho, t1⟩ msg ⟨c, z, h⟩
+      | some (c, z, h) => fipsVerify P (prims P) ops ⟨rho, t1⟩ msg ⟨c, z, h⟩
       | none => false
     report r name (got == want)
 

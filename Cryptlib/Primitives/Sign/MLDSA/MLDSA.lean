@@ -76,9 +76,9 @@ theorem hide_low (hp : p.isApproved) (r s : Rq) (b : ℕ) (hs : polyNorm s ≤ b
 /-- The key identity `A·z - c·(t₁·2^d) = A·y - c·s₂ + c·t₀` for `z = y + c·s₁` and keys from a seed,
 from `t = A·s₁ + s₂`, Power2Round and the NTT laws. -/
 theorem wApprox_eq {pk : PublicKey p (prims p)} {sk : SecretKey p} (seed : Bytes 32)
-    (hkeygen : keyGenFromSeed p (prims p) seed = (pk, sk)) :
+    (hkeygen : keyGenFromSeed p (prims p) ops seed = (pk, sk)) :
     ∀ (c : Rq) (y : RqVec p.l),
-      computeWApprox p (prims p) ((prims p).expandA pk.rho) c (y + c • sk.s1) pk.t1 =
+      computeWApprox p (prims p) ops ((prims p).expandA pk.rho) c (y + c • sk.s1) pk.t1 =
       ((prims p).expandA pk.rho) * y - c • sk.s2 + c • sk.t0 := by
   intro c y
   let laws := concreteNTTRingLaws
@@ -150,20 +150,20 @@ theorem cs2_bound (cTilde : CommitHashBytes p) {k : ℕ} (s : RqVec k) (hs : pol
 /-- ML-DSA is correct: for keys from any seed, a signature the signing loop returns verifies. -/
 theorem correct (hp : p.isApproved) (seed : Bytes 32) (msg : List Byte)
     (sig : FIPSSignature p (prims p)) (rhoDoublePrime : Bytes 64) (maxAttempts : ℕ)
-    (h_sign : fipsSignLoop p (prims p) (keyGenFromSeed p (prims p) seed).2
-      ((prims p).expandA (keyGenFromSeed p (prims p) seed).1.rho)
-      ((prims p).hashMessage (keyGenFromSeed p (prims p) seed).2.tr msg)
+    (h_sign : fipsSignLoop p (prims p) ops (keyGenFromSeed p (prims p) ops seed).2
+      ((prims p).expandA (keyGenFromSeed p (prims p) ops seed).1.rho)
+      ((prims p).hashMessage (keyGenFromSeed p (prims p) ops seed).2.tr msg)
       rhoDoublePrime maxAttempts = some sig) :
-    fipsVerify p (prims p) (keyGenFromSeed p (prims p) seed).1 msg sig = true := by
-  rcases hk : keyGenFromSeed p (prims p) seed with ⟨pk, sk⟩
+    fipsVerify p (prims p) ops (keyGenFromSeed p (prims p) ops seed).1 msg sig = true := by
+  rcases hk : keyGenFromSeed p (prims p) ops seed with ⟨pk, sk⟩
   rw [hk] at h_sign
   have hs2 : polyVecBounded sk.s2 p.eta := by
     have h := congrArg Prod.snd hk
     simp only [keyGenFromSeed] at h
     rw [← h]
     exact (expandS_bound _ p).2
-  exact fipsSign_fipsVerify_correct' p (prims p) pk sk msg sig rhoDoublePrime maxAttempts
-    ((validKeyPair_eq_true_iff p (prims p) pk sk).mpr ⟨seed, hk⟩) (useHint_makeHint p hp)
+  exact fipsSign_fipsVerify_correct' p (prims p) ops pk sk msg sig rhoDoublePrime maxAttempts
+    ((validKeyPair_eq_true_iff p (prims p) ops pk sk).mpr ⟨seed, hk⟩) (useHint_makeHint p hp)
     (hide_low p hp) (wApprox_eq p seed hk) (cs2_bound p sig.cTilde sk.s2 hs2) h_sign
 
 /-! ## As a `Signature` -/
@@ -185,7 +185,7 @@ def rnd (s : State) : Bytes 32 :=
     (s.1 >>> (8 * j)).toUInt8⟩) 32)
 
 def keys (p : Params) (seed : Bytes 32) : PublicKey p (prims p) × SecretKey p :=
-  keyGenFromSeed p (prims p) seed
+  keyGenFromSeed p (prims p) ops seed
 
 def pkBytes (p : Params) (pk : PublicKey p (prims p)) : ByteArray := pkEncode p pk.rho pk.t1
 
@@ -213,7 +213,7 @@ instance (p : Params) (pk : PublicKey p (prims p)) (sig : FIPSSignature p (prims
 def signWith (p : Params) (k : PublicKey p (prims p) × SecretKey p) (aHat : TqMatrix p.k p.l)
     (m : ByteArray) : EStateM SignError State (Vector UInt8 p.signatureBytes) := fun s =>
   let mu := (prims p).hashMessage k.2.tr (messagePrime m)
-  match fipsSignLoop p (prims p) k.2 aHat mu
+  match fipsSignLoop p (prims p) ops k.2 aHat mu
       ((prims p).hashPrivateSeed k.2.key (rnd s) mu) maxAttempts with
   | none => .error .aborted (s.1 + 1, s.2)
   | some sig =>
@@ -253,7 +253,7 @@ def verifyBytes (p : Params) (pk : Vector UInt8 p.publicKeyBytes) (m : ByteArray
     (sig : Vector UInt8 p.signatureBytes) : Bool :=
   let (rho, t1) := pkDecode p (ofVector pk)
   match sigDecode p (ofVector sig) with
-  | some (cTilde, z, h) => fipsVerify p (prims p) ⟨rho, t1⟩ (messagePrime m) ⟨cTilde, z, h⟩
+  | some (cTilde, z, h) => fipsVerify p (prims p) ops ⟨rho, t1⟩ (messagePrime m) ⟨cTilde, z, h⟩
   | none => false
 
 theorem verify_signM (p : Params) (hp : p.isApproved) (seed : Bytes 32) (m : ByteArray) (s : State)
