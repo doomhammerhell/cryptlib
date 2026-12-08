@@ -136,13 +136,13 @@ theorem integrity_bound [Nonempty Yy]
           else pure (fga.k0 S hρ, Classical.arbitrary Yy) := by
       simp only [hB, reductionAdversary]
     rw [hB', OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_eq_tsum_ite]
-    refine ENNReal.tsum_le_tsum fun fga => ?_
+    refine tsum_le_tsum fun fga => ?_
     by_cases hacc : Accepted fga
-    · rw [if_pos hacc, dif_pos hacc, prEvent_pure]
+    · rw [ite_eq_left hacc, dite_eq_left hacc, prEvent_pure]
       have hsolve : (inducedInstance ρhat0 ρ0 f).Solves (fga.k0 S hρ, (hDecomp fga hacc).choose) :=
         (hDecomp fga hacc).choose_spec
-      rw [if_pos hsolve, mul_one]
-    · rw [if_neg hacc]
+      rw [ite_eq_left hsolve, mul_one]
+    · rw [ite_eq_right hacc]
       exact zero_le
   exact hstep.trans (hhard (inducedInstance ρhat0 ρ0 f) B)
 

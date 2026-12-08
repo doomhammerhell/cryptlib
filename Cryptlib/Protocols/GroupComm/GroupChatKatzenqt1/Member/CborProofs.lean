@@ -40,7 +40,7 @@ theorem readHeader_long (b : ℕ) (k : ℕ) (m n : ℕ) (rest : List UInt8) (hb 
   have h2 : b % 32 < 28 := by omega
   have h3 : b % 32 - 24 = k := by omega
   have h4 : b / 32 = m := by omega
-  simp only [h1, h2, h3, h4, if_false, if_true, List.length_append, length_be]
+  simp only [h1, h2, h3, h4, ite_false, ite_true, List.length_append, length_be]
   simp [List.take_left' (length_be _ _), List.drop_left' (length_be _ _), fromBE_be _ _ hn]
 
 theorem readHeader_header (m n : ℕ) (rest : List UInt8) (hm : m < 8) (hn : n < 2 ^ 64) :

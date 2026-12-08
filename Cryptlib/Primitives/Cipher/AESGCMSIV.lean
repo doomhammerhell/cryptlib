@@ -160,17 +160,17 @@ private theorem decrypt_append (key : Key) (n : Nonce) (ad body tag : ByteArray)
   have hright : (body ++ tag).extract ((body ++ tag).size - 16) (body ++ tag).size = tag := by
     rw [hcut, hs, show body.size + 16 = body.size + tag.size from by rw [h16],
         extract_append_right]
-  rw [decrypt, if_neg (by omega)]
+  rw [decrypt, ite_eq_right (by omega)]
   simp only [hleft, hright]
 
 private theorem decrypt_encrypt (key : Key) (n : Nonce) (ad pt : ByteArray) :
     decrypt key n ad (encrypt key n ad pt) = some pt := by
-  rw [encrypt, decrypt_append _ _ _ _ _ (size_ofVector _), ctrXor_ctrXor, if_pos ((ctEq_iff _ _).mpr rfl)]
+  rw [encrypt, decrypt_append _ _ _ _ _ (size_ofVector _), ctrXor_ctrXor, ite_eq_left ((ctEq_iff _ _).mpr rfl)]
 
 theorem decrypt_sound (key : Key) (n : Nonce) (ad ct pt : ByteArray)
     (h : decrypt key n ad ct = some pt) : encrypt key n ad pt = ct := by
   by_cases hlen : ct.size < 16
-  · rw [decrypt, if_pos hlen] at h
+  · rw [decrypt, ite_eq_left hlen] at h
     exact absurd h (by simp)
   · have hsplit : ct.extract 0 (ct.size - 16) ++ ct.extract (ct.size - 16) ct.size = ct :=
       append_extract ct (ct.size - 16) (by omega)

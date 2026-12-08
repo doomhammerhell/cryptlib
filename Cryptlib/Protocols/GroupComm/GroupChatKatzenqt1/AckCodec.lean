@@ -205,7 +205,7 @@ theorem decodeUncounted_encodeUncounted (strict : Bool) {v : ℕ} (hv : maxNamin
       rw [Nat.add_mul_div_right _ _ (Nat.pos_of_ne_zero hv0), Nat.div_eq_of_lt hn, zero_add]
     have hmod : (naming.length + acks.length * v) % v = naming.length := by
       rw [Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hn]
-    simp only [decodeUncounted, hv0, if_false, hlen, hdiv, hmod, List.take_left, List.drop_left]
+    simp only [decodeUncounted, hv0, ite_false, hlen, hdiv, hmod, List.take_left, List.drop_left]
     have : vals.length = acks.length := by simp [hvals]
     rw [← this, chunks_flatten hvals_sz]
   cases hlast : idx.getLast? with
@@ -257,8 +257,8 @@ theorem decodeUncounted_encodeUncounted (strict : Bool) {v : ℕ} (hv : maxNamin
         have : width last - 1 = last / 8 := by simp [width]
         rw [this]; exact bitmapByte_ne_zero hmem
       simp only [readMembers, hblen]
-      rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by simp [hne, hlastb]),
-        hbits, if_pos hnlen]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by simp [hne, hlastb]),
+        hbits, ite_eq_left hnlen]
       simp [hzip]
 
 /-! ## Only then: a value of 32 bytes or fewer is misread -/
@@ -287,7 +287,7 @@ theorem decodeUncounted_encodeUncounted_iff (strict : Bool) (v : ℕ) :
       rw [List.getLast?_range]; simp; omega
     have hwidth : width (8 * v - 1) = v := by simp only [width]; omega
     have hname : nameMembers (acks.map Prod.fst) = bitmap (List.range (8 * v)) v := by
-      rw [hidx, nameMembers, hlast]; simp only [List.length_range, hwidth]; rw [if_neg (by omega)]
+      rw [hidx, nameMembers, hlast]; simp only [List.length_range, hwidth]; rw [ite_eq_right (by omega)]
     have hflat : ((acks.map Prod.snd).flatten).length = 8 * v * v := by
       rw [length_flatten_uniform (v := v)]
       · simp [hacks]
@@ -358,7 +358,7 @@ theorem nameMembers_setBits {naming : List ℕ} (hbytes : ∀ b ∈ naming, b < 
   have hlt : last < L * 8 := (mem_setBits.1 (List.mem_of_getLast? hlast')).1
   have hw : width last = L := by simp only [width]; omega
   simp only [nameMembers, hlast', hw]
-  rw [if_neg (by omega)]
+  rw [ite_eq_right (by omega)]
   -- byte by byte, the bitmap of the marked members is the naming
   apply List.ext_getElem (by simp [bitmap, hL])
   intro j hj1 hj2
@@ -410,7 +410,7 @@ theorem encodeUncounted_decodeUncounted {v : ℕ} {field : List ℕ} {acks : Lis
       | some last =>
         have := hshort trivial
         simp only [listShortest, hl, decide_eq_true_eq] at this
-        simp only [nameMembers, hl]; rw [if_pos this]
+        simp only [nameMembers, hl]; rw [ite_eq_left this]
     · subst hread
       push Not at h5
       refine ⟨h6, setBits_pairwise _, ?_, ?_⟩
@@ -497,8 +497,8 @@ theorem readMembers_nameMembers (strict : Bool) {idx : List ℕ} (hs : idx.Pairw
         rw [this]; exact bitmapByte_ne_zero hmem
       rw [hname]
       simp only [readMembers, hblen]
-      rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by simp [hne, hlastb]),
-        setBits_bitmap hs hbelow, if_pos rfl]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by simp [hne, hlastb]),
+        setBits_bitmap hs hbelow, ite_eq_left rfl]
 
 /-- What the strict parser reads before `count` values: `count` ascending roster indexes, named
 exactly as `nameMembers` names them. -/
@@ -516,7 +516,7 @@ theorem readMembers_strict_some {naming : List ℕ} {count : ℕ} {idx : List �
     | some last =>
       have := hshort trivial
       simp only [listShortest, hl, decide_eq_true_eq] at this
-      simp only [nameMembers, hl]; rw [if_pos this]
+      simp only [nameMembers, hl]; rw [ite_eq_left this]
   · subst h
     push Not at h5
     refine ⟨h6, setBits_pairwise _, ?_, ?_⟩
@@ -565,7 +565,7 @@ theorem decode_encode (strict : Bool) (v : ℕ) {acks : List (ℕ × List ℕ)} 
     simp [encode, hne, encodeUncounted, hidx, hvals]
   rw [henc]
   simp only [decode, hc, List.length_append, hflat]
-  rw [if_neg (by omega), Nat.add_sub_cancel, List.take_left, List.drop_left, ← hnlen,
+  rw [ite_eq_right (by omega), Nat.add_sub_cancel, List.take_left, List.drop_left, ← hnlen,
     readMembers_nameMembers strict hs hidx_lt, hnlen, ← hvlen, chunks_flatten hvals_sz]
   simp [hzip]
 
@@ -600,7 +600,7 @@ theorem encode_decode {v : ℕ} {field : List ℕ} {acks : List (ℕ × List ℕ
       exact chunks_length_mem hdrop a.2 (hzip_snd ▸ List.mem_map_of_mem ha)
     · have hne : idx.zip (chunks v (rest.drop w) count) ≠ [] := by
         intro h0; rw [h0] at hzlen; simp [hcount] at hzlen
-      rw [encode, if_neg hne, hzlen, encodeUncounted, hzip_fst, hzip_snd, hname,
+      rw [encode, ite_eq_right hne, hzlen, encodeUncounted, hzip_fst, hzip_snd, hname,
         flatten_chunks hdrop, List.take_append_drop]
       simp [hcount]
 
@@ -701,7 +701,7 @@ theorem encodeIdx64_decodeIdx64 {field : List ℕ} {acks : List (ℕ × ℕ)}
     rw [← henc]
     have : b ∈ (raw.map Prod.snd).flatten := List.mem_flatten.2 ⟨a.2, List.mem_map_of_mem ha, hb⟩
     have hne : raw ≠ [] := List.ne_nil_of_mem ha
-    simp only [encode, if_neg hne, encodeUncounted]
+    simp only [encode, ite_eq_right hne, encodeUncounted]
     exact List.mem_cons_of_mem _ (List.mem_append_right _ this)
   have hback : (raw.map fun a => (a.1, fromLE a.2)).map (fun a => (a.1, le idxSize a.2)) = raw := by
     rw [List.map_map]

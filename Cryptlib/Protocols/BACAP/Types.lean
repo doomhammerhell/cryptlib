@@ -118,14 +118,14 @@ def unmarshalWriteCap (data : Vector UInt8 WriteCapSize) : Option WriteCap :=
 
 private theorem getElem!_append_left {α} [Inhabited α] {n m : Nat}
     (a : Vector α n) (b : Vector α m) (i : Nat) (h : i < n) : (a ++ b)[i]! = a[i]! := by
-  rw [getElem!_pos (a ++ b) i (by omega), getElem!_pos a i h, Vector.getElem_append, dif_pos h]
+  rw [getElem!_pos (a ++ b) i (by omega), getElem!_pos a i h, Vector.getElem_append, dite_eq_left h]
 
 private theorem getElem!_append_right {α} [Inhabited α] {n m : Nat}
     (a : Vector α n) (b : Vector α m) (i k : Nat) (h : i < m) (hk : n = k) :
     (a ++ b)[i + k]! = b[i]! := by
   subst hk
   rw [getElem!_pos (a ++ b) (i + n) (by omega), getElem!_pos b i h,
-    Vector.getElem_append, dif_neg (by omega)]
+    Vector.getElem_append, dite_eq_right (by omega)]
   congr 1
   omega
 
@@ -206,7 +206,7 @@ theorem unmarshal_marshal_readCap (rc : ReadCap)
   obtain ⟨pub, idx⟩ := rc
   simp only [unmarshalReadCap, marshalReadCap, ofFn_append_left,
     ofFn_append_right _ _ rfl, unmarshal_marshal_messageBoxIndex]
-  rw [if_pos h]
+  rw [ite_eq_left h]
 
 /-- Every write cap round-trips. -/
 @[simp] theorem unmarshal_marshal_writeCap (wc : WriteCap) :
@@ -227,7 +227,7 @@ theorem unmarshal_marshal_readCap (rc : ReadCap)
     rw [Vector.getElem_ofFn, getElem!_append_left _ _ _ (by omega),
       getElem!_append_right _ _ _ _ hi rfl, getElem!_pos _ i hi]
   simp only [unmarshalWriteCap, marshalWriteCap, hseed, hpub,
-    ofFn_append_right _ _ rfl, unmarshal_marshal_messageBoxIndex, beq_self_eq_true, if_true]
+    ofFn_append_right _ _ rfl, unmarshal_marshal_messageBoxIndex, beq_self_eq_true, ite_true]
 
 /-! ## `marshal ∘ unmarshal` is the identity on blobs that parse: encodings are canonical -/
 

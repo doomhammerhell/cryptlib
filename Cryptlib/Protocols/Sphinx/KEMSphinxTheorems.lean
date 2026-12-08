@@ -249,7 +249,7 @@ private theorem kemRiFragment_size (kem : KEM) (geom : Geometry) (path : Array P
     have hcond' : (!(i == nrHops - 1)) = false := by simp [hterm]
     simp only [hcond'] at h
     simp only [hcond] at hriFragment0
-    simp only [if_true, if_false, Bool.false_eq_true] at h hriFragment0
+    simp only [ite_true, ite_false, Bool.false_eq_true] at h hriFragment0
     have hle0 : riFragment0.size ≤ geom.perHopRoutingInfoLength - kem.ciphertextSize :=
       commandsToBytes_size_le hriFragment0
     have hle0' : riFragment0.size ≤ geom.perHopRoutingInfoLength := by omega
@@ -259,7 +259,7 @@ private theorem kemRiFragment_size (kem : KEM) (geom : Geometry) (path : Array P
     have hcond' : (!(i == nrHops - 1)) = true := by simp [hterm]
     simp only [hcond'] at h
     simp only [hcond] at hriFragment0
-    simp only [if_true, if_false, Bool.false_eq_true] at h hriFragment0
+    simp only [ite_true, ite_false, Bool.false_eq_true] at h hriFragment0
     have hle0 : riFragment0.size ≤ geom.perHopRoutingInfoLength - geom.nextNodeHopLength
         - kem.ciphertextSize := commandsToBytes_size_le hriFragment0
     have hle1perHop : (riFragment0 ++ (RoutingCommand.nextNodeHop (path[i + 1]!).id
@@ -296,7 +296,7 @@ theorem kemRiFragment_content_terminal (kem : KEM) (geom : Geometry) (path : Arr
   have hcond' : (!(i == nrHops - 1)) = false := by simp [hterm]
   simp only [hcond'] at h
   simp only [hcond] at hriFragment0
-  simp only [if_true, if_false, Bool.false_eq_true] at h hriFragment0
+  simp only [ite_true, ite_false, Bool.false_eq_true] at h hriFragment0
   simp only [pure, Except.pure, Except.ok.injEq] at h
   have hle0 : riFragment0.size ≤ geom.perHopRoutingInfoLength - kem.ciphertextSize :=
     commandsToBytes_size_le hriFragment0
@@ -341,7 +341,7 @@ theorem kemRiFragment_content_nonterminal (kem : KEM) (geom : Geometry) (path : 
   have hcond' : (!(i == nrHops - 1)) = true := by simp [hterm]
   simp only [hcond'] at h
   simp only [hcond] at hriFragment0
-  simp only [if_true, if_false, Bool.false_eq_true] at h hriFragment0
+  simp only [ite_true, ite_false, Bool.false_eq_true] at h hriFragment0
   simp only [pure, Except.pure, Except.ok.injEq] at h
   have hle0 : riFragment0.size ≤ geom.perHopRoutingInfoLength - geom.nextNodeHopLength
       - kem.ciphertextSize := commandsToBytes_size_le hriFragment0
@@ -596,13 +596,13 @@ private theorem createKEMHeader_loop2_content (streamS : StreamCipher) (geom : G
     refine ⟨?_, ?_⟩
     · rw [h1, ← congrArg Prod.fst hstepi, getElem!_push_eq' _ _ _ hpi1.symm]
     · dsimp only
-      rw [if_pos hi0, h2, ← congrArg Prod.snd hstepi, getElem!_push_eq' _ _ _ hpi2.symm, ← hfp]
+      rw [ite_eq_left hi0, h2, ← congrArg Prod.snd hstepi, getElem!_push_eq' _ _ _ hpi2.symm, ← hfp]
   · next hi0 =>
     simp only [pure, Except.pure, Except.ok.injEq, ForInStep.yield.injEq] at hstepi
     refine ⟨?_, ?_⟩
     · rw [h1, ← congrArg Prod.fst hstepi, getElem!_push_eq' _ _ _ hpi1.symm]
     · dsimp only
-      rw [if_neg hi0, h2, ← congrArg Prod.snd hstepi, getElem!_push_eq' _ _ _ hpi2.symm]
+      rw [ite_eq_right hi0, h2, ← congrArg Prod.snd hstepi, getElem!_push_eq' _ _ _ hpi2.symm]
 
 /-- `createKEMHeader`'s third loop never exits via `.done`. -/
 private theorem createKEMHeader_loop3_never_done (kem : KEM) (macS : MAC) (geom : Geometry)
@@ -1666,11 +1666,11 @@ theorem unwrapKEM_hopPacket_nonterminal (kem : KEM) (cipher : WideBlockCipher) (
     generalize hthisPad0def : ks.extract ksLen (geom.routingInfoLength + geom.perHopRoutingInfoLength)
       = thisPad0 at hpc ⊢
     by_cases hk0 : k > 0
-    · rw [if_pos hk0] at hpc
-      rw [hprevPaddef, if_pos hk0]
+    · rw [ite_eq_left hk0] at hpc
+      rw [hprevPaddef, ite_eq_left hk0]
       exact hpc.symm
-    · rw [if_neg hk0] at hpc
-      rw [hpc, hprevPaddef, if_neg hk0]
+    · rw [ite_eq_right hk0] at hpc
+      rw [hpc, hprevPaddef, ite_eq_right hk0]
       have hemptyxor : xorBytes (ByteArray.empty : ByteArray) ByteArray.empty = ByteArray.empty := by
         apply ByteArray.ext_getElem
         · simp
@@ -1714,10 +1714,10 @@ theorem unwrapKEM_hopPacket_nonterminal (kem : KEM) (cipher : WideBlockCipher) (
     rw [hpktsize, hpayoff, hpacket']; omega
   unfold unwrapKEM
   dsimp only
-  rw [dif_neg hnottrunc]
+  rw [dite_eq_right hnottrunc]
   have hversion : ¬ (((hopPacket kemElements riPadding s t nrHops k).extract 0 2).data
       ≠ v0AD.data) := by rw [hslice0]; simp
-  rw [if_neg hversion, hslice1]
+  rw [ite_eq_right hversion, hslice1]
   dsimp only [Bind.bind, Except.bind]
   rw [hdecap]
   dsimp only
@@ -1729,7 +1729,7 @@ theorem unwrapKEM_hopPacket_nonterminal (kem : KEM) (cipher : WideBlockCipher) (
           (2 + kem.ciphertextSize + geom.routingInfoLength)
           (2 + kem.ciphertextSize + geom.routingInfoLength + macLength)).data) := by
     rw [hgotMac, hslice3]; simp
-  rw [if_neg hmacpass]
+  rw [ite_eq_right hmacpass]
   simp only [hslice2, ← hprevPaddef, hRawSize, ← hksdef, ← hbdef, hcmdBuf, hcmdEq]
   have hfindnone : (path[k]!).commands.findSome? (fun c => match c with
       | RoutingCommand.nextNodeHop id m => some (id, m) | _ => none) = none := by
@@ -1806,7 +1806,7 @@ theorem unwrapKEM_hopPacket_nonterminal (kem : KEM) (cipher : WideBlockCipher) (
         (ofVector keys[k]!.headerEncryptionIV) (t (nrHops - 1 - k))).size := by
       rw [cipher.encrypt_size]; omega
     simp only [hslice4, hpayloadstep]
-    rw [cipher.roundTrip _ _ _ hxsize16, if_pos hencsize, if_pos hxpos]
+    rw [cipher.roundTrip _ _ _ hxsize16, ite_eq_left hencsize, ite_eq_left hxpos]
   simp only [hnextCiphertext, hnewRI, hnextMac, hnewPayload]
   have hpktsize' : (hopPacket kemElements riPadding s t nrHops (k + 1)).size = geom.packetLength :=
     hopPacket_size kem macS geom path keys kemElements riKeyStream riPadding cipher sprpKeys
@@ -1818,7 +1818,7 @@ theorem unwrapKEM_hopPacket_nonterminal (kem : KEM) (cipher : WideBlockCipher) (
   have hpkteq : v0AD ++ kemElements[k + 1]! ++ ((s (nrHops - 1 - k)).1 ++ riPadding[k]!)
       ++ (s (nrHops - 1 - k)).2 ++ t (nrHops - 1 - k) = hopPacket kemElements riPadding s t nrHops (k + 1) := by
     unfold hopPacket
-    rw [show nrHops - (k + 1) = nrHops - 1 - k from by omega, if_pos (by omega : k + 1 > 0),
+    rw [show nrHops - (k + 1) = nrHops - 1 - k from by omega, ite_eq_left (by omega : k + 1 > 0),
       show k + 1 - 1 = k from by omega]
   refine ⟨sha512_256 kemElements[k]!,
     (path[k]!).commands ++ [RoutingCommand.nextNodeHop (path[k + 1]!).id (toVec32 (s (nrHops - 1 - k)).2)],
@@ -2024,10 +2024,10 @@ theorem unwrapKEM_hopPacket_terminal (kem : KEM) (cipher : WideBlockCipher) (mac
     rw [hpktsize, hpayoff, hpacket']; omega
   unfold unwrapKEM
   dsimp only
-  rw [dif_neg hnottrunc]
+  rw [dite_eq_right hnottrunc]
   have hversion : ¬ (((hopPacket kemElements riPadding s t nrHops k).extract 0 2).data
       ≠ v0AD.data) := by rw [hslice0]; simp
-  rw [if_neg hversion, hslice1]
+  rw [ite_eq_right hversion, hslice1]
   dsimp only [Bind.bind, Except.bind]
   rw [hdecap]
   dsimp only
@@ -2039,7 +2039,7 @@ theorem unwrapKEM_hopPacket_terminal (kem : KEM) (cipher : WideBlockCipher) (mac
           (2 + kem.ciphertextSize + geom.routingInfoLength)
           (2 + kem.ciphertextSize + geom.routingInfoLength + macLength)).data) := by
     rw [hgotMac, hslice3]; simp
-  rw [if_neg hmacpass]
+  rw [ite_eq_right hmacpass]
   simp only [hslice2, ← hprevPaddef, hRawSize, ← hksdef, ← hbdef, hcmdBuf, hcmdEq]
   have hfindnone : (path[k]!).commands.findSome? (fun c => match c with
       | RoutingCommand.nextNodeHop id m => some (id, m) | _ => none) = none := by
@@ -2087,14 +2087,14 @@ theorem unwrapKEM_hopPacket_terminal (kem : KEM) (cipher : WideBlockCipher) (mac
       else (hopPacket kemElements riPadding s t nrHops k).extract
         (2 + kem.ciphertextSize + geom.routingInfoLength + macLength)
         (hopPacket kemElements riPadding s t nrHops k).size) = t 0 := by
-    rw [hslice4, if_pos hpos1, hdecEq]
+    rw [hslice4, ite_eq_left hpos1, hdecEq]
   simp only [hdecPayloadEq, ht0content]
   have htagsize : (⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray).size
       = geom.payloadTagLength := Array.size_replicate
   have htruncFalse : ¬ (((⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray)
       ++ payload).size < geom.payloadTagLength) := by
     rw [ByteArray.size_append, htagsize, hpayloadsize]; omega
-  rw [if_neg htruncFalse]
+  rw [ite_eq_right htruncFalse]
   have htagEq : ((⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray)
       ++ payload).extract 0 geom.payloadTagLength
       = (⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray) := by
@@ -2107,7 +2107,7 @@ theorem unwrapKEM_hopPacket_terminal (kem : KEM) (cipher : WideBlockCipher) (mac
     rw [Array.all_eq_true]
     intro i hi
     simp [Array.getElem_replicate]
-  rw [if_neg htagAllZero]
+  rw [ite_eq_right htagAllZero]
   have hpayloadEq : ((⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray)
       ++ payload).extract geom.payloadTagLength
       (((⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray) ++ payload)).size
@@ -2115,7 +2115,7 @@ theorem unwrapKEM_hopPacket_terminal (kem : KEM) (cipher : WideBlockCipher) (mac
     rw [ByteArray.size_append, htagsize]
     have := extract_append_right (⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray) payload
     rwa [htagsize] at this
-  simp only [pure, Except.pure, hpayloadEq, Bool.false_eq_true, if_false]
+  simp only [pure, Except.pure, hpayloadEq, Bool.false_eq_true, ite_false]
 
 set_option maxHeartbeats 1000000 in
 /-- Unwrapping `hopPacket ... k` with the remaining private keys for `path[k], path[k+1], ...`
@@ -2301,7 +2301,7 @@ theorem wrapKEM_unfold (kem : KEM) (cipher : WideBlockCipher) (macS : MAC) (kdfS
         dsimp only [drawBytes]
         rw [hnk]
         dsimp only
-        rw [dif_pos hsz]
+        rw [dite_eq_left hsz]
         rfl
       rw [hw] at h
       injection h with h1 h2
@@ -2318,7 +2318,7 @@ theorem wrapKEM_unfold (kem : KEM) (cipher : WideBlockCipher) (macS : MAC) (kdfS
         dsimp only [drawBytes]
         rw [hnk]
         dsimp only
-        rw [dif_neg hsz]
+        rw [dite_eq_right hsz]
         rfl
       rw [hw] at h
       injection h
@@ -2402,7 +2402,7 @@ theorem wrapKEM_unwrapKEM_complete_valid (kem : KEM) (cipher : WideBlockCipher) 
       intro hi
       have hc := hriPadcontent 0 hi
       dsimp only at hc
-      rw [if_neg (by omega)] at hc
+      rw [ite_eq_right (by omega)] at hc
       rw [hc, ByteArray.size_extract, streamS.keystream_size]
       have := hle 0 hi
       omega
@@ -2410,7 +2410,7 @@ theorem wrapKEM_unwrapKEM_complete_valid (kem : KEM) (cipher : WideBlockCipher) 
       intro hi
       have hc := hriPadcontent (i + 1) hi
       dsimp only at hc
-      rw [if_pos (by omega : i + 1 > 0)] at hc
+      rw [ite_eq_left (by omega : i + 1 > 0)] at hc
       have hihsize := ih (by omega)
       have hthis0size : ((streamS.keystream (ofVector keys[i + 1]!.headerEncryption)
           (ofVector keys[i + 1]!.headerEncryptionIV)
@@ -2486,7 +2486,7 @@ theorem wrapKEM_unwrapKEM_complete_valid (kem : KEM) (cipher : WideBlockCipher) 
     rw [hpkteq, hhdreq]
     unfold hopPacket
     have h0 : nrHops - 0 = nrHops := by omega
-    rw [h0, if_neg (lt_irrefl 0), ByteArray.append_empty, hsprp]
+    rw [h0, ite_eq_right (lt_irrefl 0), ByteArray.append_empty, hsprp]
   rw [hpkteq2]
   exact hind
 

@@ -41,7 +41,7 @@ lemma powModAux_modEq (m : ℕ) : ∀ (fuel b e acc : ℕ), e < 2 ^ fuel →
     unfold powModAux
     by_cases h0 : e = 0
     · subst h0; simp; rfl
-    · rw [if_neg h0]
+    · rw [ite_eq_right h0]
       have hlt : e / 2 < 2 ^ n := by
         have : e < 2 * 2 ^ n := by rw [pow_succ] at he; omega
         omega
@@ -51,20 +51,20 @@ lemma powModAux_modEq (m : ℕ) : ∀ (fuel b e acc : ℕ), e < 2 ^ fuel →
       have hsplit : b ^ e = (if e % 2 = 1 then b else 1) * (b * b) ^ (e / 2) := by
         have : e = 2 * (e / 2) + e % 2 := (Nat.div_add_mod e 2).symm
         rcases Nat.mod_two_eq_zero_or_one e with h | h
-        · simp only [h, zero_ne_one, if_false, one_mul]
+        · simp only [h, zero_ne_one, ite_false, one_mul]
           conv_lhs => rw [this, h]
           rw [add_zero, pow_mul, sq]
-        · simp only [h, if_true]
+        · simp only [h, ite_true]
           conv_lhs => rw [this, h]
           rw [pow_add, pow_mul, sq, mul_comm]; simp
       rw [hsplit]
       by_cases h2 : e % 2 = 1
-      · simp only [h2, if_true]
+      · simp only [h2, ite_true]
         calc (acc * b % m) * (b * b % m) ^ (e / 2)
             ≡ (acc * b) * (b * b) ^ (e / 2) [MOD m] :=
               ((Nat.mod_modEq _ _).mul hb)
           _ = acc * (b * (b * b) ^ (e / 2)) := by ring
-      · simp only [h2, if_false]
+      · simp only [h2, ite_false]
         calc acc * (b * b % m) ^ (e / 2) ≡ acc * (b * b) ^ (e / 2) [MOD m] := Nat.ModEq.mul_left _ hb
           _ = acc * (1 * (b * b) ^ (e / 2)) := by ring
 

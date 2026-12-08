@@ -87,7 +87,7 @@ theorem resolveAux_some (r : Rosters) :
         unfold Roster.resolve
         simp only [Rosters.toWatcher, he, Option.map_none, hs]
         have : k ≤ top := by simp at hc; omega
-        simp only [this, if_true]
+        simp only [this, ite_true]
         exact hf'
       · simp at h
 

@@ -564,7 +564,7 @@ theorem aezCore_size (e : EState) (delta : Block) (inArr : ByteArray) (d : Nat)
   by_cases h64 : inArr.size ≥ 64 <;>
     by_cases h16 : inArr.size % 32 ≥ 16 <;>
       by_cases hgt : inArr.size % 32 > 0 <;>
-        simp only [h64, h16, hgt, if_true, if_false] <;>
+        simp only [h64, h16, hgt, ite_true, ite_false] <;>
         simp only [ByteArray.size_append] <;>
         (try simp only [pass2_size]) <;>
         simp only [byteArray_mk_size, byteArray_empty_size, xor16_size, xor4_size, ofFn_size] <;>

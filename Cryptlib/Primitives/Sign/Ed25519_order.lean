@@ -120,10 +120,10 @@ lemma cast_eScalar : ∀ (fuel n : ℕ) (q : ℕ × ℕ), n < 2 ^ fuel →
         have : n < 2 * 2 ^ fuel := by rw [pow_succ] at h; omega
         omega
       have ih := cast_eScalar fuel (n / 2) q hlt
-      simp only [eScalar, if_neg h0]
+      simp only [eScalar, ite_eq_right h0]
       by_cases h2 : n % 2 = 0
-      · simp only [if_pos h2]; rw [cast_eAdd, ih]
-      · simp only [if_neg h2]; rw [cast_eAdd, cast_eAdd, ih]
+      · simp only [ite_eq_left h2]; rw [cast_eAdd, ih]
+      · simp only [ite_eq_right h2]; rw [cast_eAdd, cast_eAdd, ih]
 
 /-- The RFC 8032 basepoint on naturals. -/
 def basepointNat : ℕ × ℕ :=

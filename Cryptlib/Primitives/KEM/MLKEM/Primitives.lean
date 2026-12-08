@@ -100,7 +100,7 @@ theorem byteEncodeVecFast_eq (d : Nat) {k : Nat} (v : RqVec k) :
   · exfalso
     have := idx.isLt
     simp [hd] at this
-  · simp only [hd, dif_neg, not_false_eq_true, Vector.getElem_ofFn]
+  · simp only [hd, dite_eq_right, not_false_eq_true, Vector.getElem_ofFn]
     rfl
 
 /-! ## `Primitives` instance per parameter set -/

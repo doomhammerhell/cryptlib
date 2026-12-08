@@ -45,7 +45,7 @@ private theorem go_eq_iterate (target : UInt64) : ∀ (k : Nat) (cur : MessageBo
   | k + 1, cur, h => by
     have hlt : cur.idx64 < target := by rw [UInt64.lt_iff_toNat_lt]; omega
     have hb := target.toNat_lt
-    rw [advanceTo.go, if_pos hlt, Function.iterate_succ_apply]
+    rw [advanceTo.go, ite_eq_left hlt, Function.iterate_succ_apply]
     exact go_eq_iterate target k (ratchet cur)
       (by show (ratchet cur).idx64.toNat + k = _; rw [ratchet_idx64_toNat cur (by omega)]; omega)
 
@@ -132,9 +132,9 @@ theorem checkReaches_ok_iff (start idx : MessageBoxIndex) :
     have hlt : ¬ (ratchet^[k] start).idx64 < start.idx64 := by
       rw [UInt64.lt_iff_toNat_lt]; omega
     have hadv : start.advanceIndexTo (ratchet^[k] start).idx64 = some (ratchet^[k] start) := by
-      rw [advanceIndexTo_eq, if_neg hlt, hn, Nat.add_sub_cancel_left]
+      rw [advanceIndexTo_eq, ite_eq_right hlt, hn, Nat.add_sub_cancel_left]
     unfold checkReaches
-    rw [if_neg hlt, if_neg (by omega), dif_pos hadv]
+    rw [ite_eq_right hlt, ite_eq_right (by omega), dite_eq_left hadv]
     exact ⟨_, rfl⟩
 
 /-! ## Contains -/
@@ -170,9 +170,9 @@ theorem contains_ok_iff_advanceIndexTo (rc : ReadCap) (idx : MessageBoxIndex) :
     have hlt : ¬ (ratchet^[k] start).idx64 < start.idx64 := by
       rw [UInt64.lt_iff_toNat_lt]; omega
     refine ⟨by rw [UInt64.le_iff_toNat_le]; omega, by omega, ?_⟩
-    rw [advanceIndexTo_eq, if_neg hlt, hn, Nat.add_sub_cancel_left]
+    rw [advanceIndexTo_eq, ite_eq_right hlt, hn, Nat.add_sub_cancel_left]
   · rintro ⟨hle, hwalk, h⟩
-    rw [advanceIndexTo_eq, if_neg (by rw [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] at *; omega)] at h
+    rw [advanceIndexTo_eq, ite_eq_right (by rw [UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] at *; omega)] at h
     rw [UInt64.le_iff_toNat_le] at hle
     exact ⟨_, hwalk, by have := idx.idx64.toNat_lt; omega, Option.some.inj h⟩
 
@@ -211,7 +211,7 @@ theorem openForContext_encrypt (wc : WriteCap) (m : MessageBoxIndex) (ctx pt : B
   have hbox : (m.encryptForContext wc ctx pt).1 = m.boxIDForContext wc.readCap ctx := by
     simp only [MessageBoxIndex.encryptForContext, implEncryptBox, MessageBoxIndex.boxIDForContext,
       WriteCap.readCap]
-  rw [if_neg hz, if_neg (show ¬ (_ ≠ _) from not_not.mpr hbox), decrypt_encryptForContext]
+  rw [ite_eq_right hz, ite_eq_right (show ¬ (_ ≠ _) from not_not.mpr hbox), decrypt_encryptForContext]
 
 /-- A tombstone opens as empty at its own box, unless that box ID is all zeros. -/
 theorem openForContext_tombstone (wc : WriteCap) (m : MessageBoxIndex) (ctx : ByteArray)
@@ -227,7 +227,7 @@ theorem openForContext_tombstone (wc : WriteCap) (m : MessageBoxIndex) (ctx : By
     rw [← blind_hom]
     exact verify_signNative _ _
   unfold MessageBoxIndex.openForContext
-  rw [if_neg hz, if_neg (show ¬ (_ ≠ _) from not_not.mpr hbox)]
+  rw [ite_eq_right hz, ite_eq_right (show ¬ (_ ≠ _) from not_not.mpr hbox)]
   simp only [MessageBoxIndex.decryptForContext, implDecryptBox, hver]
   rfl
 
@@ -279,11 +279,11 @@ private theorem stepNext_index (cap idx : MessageBoxIndex) (h : Reaches cap idx)
   · rename_i hn
     have h1 : (idx.idx64 + 1).toNat = idx.idx64.toNat + 1 := by
       rw [UInt64.toNat_add, UInt64.toNat_one, Nat.mod_eq_of_lt hn]
-    rw [if_neg (by rw [UInt64.lt_iff_toNat_lt]; omega), h1]
+    rw [ite_eq_right (by rw [UInt64.lt_iff_toNat_lt]; omega), h1]
     simp
   · rename_i hn
     have hmax : idx.idx64.toNat = 2 ^ 64 - 1 := by have := idx.idx64.toNat_lt; omega
-    rw [if_pos]
+    rw [ite_eq_left]
     · rfl
     · rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_add, UInt64.toNat_one, hmax]
       decide

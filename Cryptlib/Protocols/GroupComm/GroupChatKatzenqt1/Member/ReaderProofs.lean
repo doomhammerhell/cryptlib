@@ -509,7 +509,7 @@ theorem stepped_mem {r : Reader} {skipped : List Index} {start k : Nat} (hk : k 
   | succ j =>
     have hj : j < skipped.length := by omega
     simp only [List.getElem?_cons_succ, List.getElem?_map, Nat.add_sub_cancel, Nat.add_one_ne_zero,
-      if_false, List.getElem?_eq_getElem hj, Option.map_some]
+      ite_false, List.getElem?_eq_getElem hj, Option.map_some]
 
 theorem stepped_positions (r : Reader) (skipped : List Index) (start : Nat) :
     (r.stepped skipped start).map (·.2.1) = (List.range skipped.length).map (start + ·) := by
@@ -609,7 +609,7 @@ theorem jump_inv {r : Reader} {h : History} (inv : Inv r h) (target : Index) (al
     · by_cases hps : p < start
       · right
         have hgt : r.passed < start := by omega
-        rw [if_pos hgt]
+        rw [ite_eq_left hgt]
         obtain ⟨l', c', hlost, hle, -, -⟩ := lose_lost r r.passed r.last
         exact ⟨l', c', hlost, by omega⟩
       · left

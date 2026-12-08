@@ -270,7 +270,7 @@ private theorem divLoop_spec : ∀ (n : Nat) (l : List Nat) c3 c2 c1 c0, l.lengt
       (1 &&& mask c0)
     rw [val4_and_mask, modulus_eq] at hx
     have h0 : (val4 c3 c2 c1 c0).testBit 0 = c0.toNat.testBit 0 := by
-      rw [testBit_val4, if_pos (by omega)]
+      rw [testBit_val4, ite_eq_left (by omega)]
     simp only [UInt64.zero_and, UInt64.xor_zero] at hx
     rw [divStep, h0, val4_shr1, hx]
     split <;> simp
@@ -409,15 +409,15 @@ private theorem getD_extract (a : Array UInt8) (off j : Nat) (hj : j < 16) :
     (a.extract off (off + 16)).getD j 0 = a.getD (off + j) 0 := by
   simp only [Array.getD, Array.size_extract]
   by_cases h : off + j < a.size
-  · rw [dif_pos (by omega), dif_pos h]; simp
-  · rw [dif_neg (by omega), dif_neg h]
+  · rw [dite_eq_left (by omega), dite_eq_left h]; simp
+  · rw [dite_eq_right (by omega), dite_eq_right h]
 
 theorem load_toNat (a : Array UInt8) (off : Nat) :
     (load a off).toNat =
       (a.extract off (off + 16)).foldr (fun b acc => (acc <<< 8) ||| b.toNat) 0 := by
   have hs : (a.extract off (off + 16)).size ≤ 16 := by simp; omega
   rw [array_foldr_eq, ← leNat_extend _ (16 - (a.extract off (off + 16)).size) _
-      (fun j hj => by simp only [Array.getD, dif_neg (Nat.not_lt.mpr hj)]),
+      (fun j hj => by simp only [Array.getD, dite_eq_right (Nat.not_lt.mpr hj)]),
     Nat.add_sub_cancel' hs,
     leNat_congr 16 _ (fun j => a.getD (off + j) 0) (fun j hj => getD_extract a off j hj),
     show 16 = 8 + 8 from rfl, leNat_split, load, Elem.toNat,
@@ -444,7 +444,7 @@ theorem store_eq (e : Elem) : store e = toBytes e.toNat := by
     rw [Nat.mod_eq_of_lt (by omega : 8 * i % 2 ^ 64 < 64),
       Nat.mod_eq_of_lt (by omega : 8 * i < 2 ^ 64)]
     by_cases hj : j < 8
-    · rw [if_pos (by omega)]
+    · rw [ite_eq_left (by omega)]
     · simp [hj]
   · simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.toNat_ofNat']
     simp only [show (256 : Nat) = 2 ^ 8 from rfl, Nat.testBit_mod_two_pow, Nat.testBit_shiftRight,
@@ -452,7 +452,7 @@ theorem store_eq (e : Elem) : store e = toBytes e.toNat := by
     rw [Nat.mod_eq_of_lt (by omega : 8 * (i - 8) % 2 ^ 64 < 64),
       Nat.mod_eq_of_lt (by omega : 8 * (i - 8) < 2 ^ 64)]
     by_cases hj : j < 8
-    · rw [if_neg (by omega), if_pos (by omega),
+    · rw [ite_eq_right (by omega), ite_eq_left (by omega),
         tb_congr e.hi.toNat (by omega : 8 * (i - 8) + j = 8 * i + j - 64)]
     · simp [hj]
 

@@ -55,7 +55,7 @@ theorem verify_of_parts (pk rBytes : Vector UInt8 32) (m : ByteArray) (a r k s :
   subst hR
   rw [decode_encode _ (sm_base_onCurve r)]
   simp only [hsB, extract_eq]
-  rw [hk, if_pos hs, decide_eq_true_eq, sm_sm, sm_sm, add_sm]
+  rw [hk, ite_eq_left hs, decide_eq_true_eq, sm_sm, sm_sm, add_sm]
   apply sm_mod_eq
   have h := (Nat.ModEq.mul_left 8 hsk : 8 * s ≡ 8 * (r + k * a) [MOD ell])
   rw [show 8 * r + 8 * k * a = 8 * (r + k * a) by ring]
@@ -70,8 +70,8 @@ lemma sig_eq (rBytes : Vector UInt8 32) (s : ℕ) :
   intro i hi
   rw [Vector.getElem_ofFn, Vector.getElem_append]
   by_cases h : i < 32
-  · rw [if_pos h, dif_pos h, getElem!_pos rBytes i h]
-  · rw [if_neg h, dif_neg h]
+  · rw [ite_eq_left h, dite_eq_left h, getElem!_pos rBytes i h]
+  · rw [ite_eq_right h, dite_eq_right h]
     unfold sBytes
     rw [Vector.getElem_ofFn]
 

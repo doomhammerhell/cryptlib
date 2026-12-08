@@ -82,10 +82,10 @@ theorem xorBytes_getElem (a b : ByteArray) (i : Nat) (hi : i < a.size) :
   rw [Array.getElem_mapIdx]
   rw [Array.getD_eq_getD_getElem?]
   by_cases h2 : i < b.size
-  · rw [dif_pos h2]
+  · rw [dite_eq_left h2]
     have heq : b.data[i]? = some (b.data[i]'(by simpa using h2)) := by simp
     rw [heq, Option.getD_some]
-  · rw [dif_neg h2]
+  · rw [dite_eq_right h2]
     have heq : b.data[i]? = none := by
       rw [Array.getElem?_eq_none_iff]
       simpa using h2
@@ -103,22 +103,22 @@ theorem xorBytes_append (a1 a2 b1 b2 : ByteArray) (h : a1.size = b1.size)
     by_cases h1 : i < a1.size
     · have h1' : i < b1.size := by rw [← h]; exact h1
       have h1bb : i < (b1 ++ b2).size := by simp only [ByteArray.size_append]; omega
-      rw [ByteArray.getElem_append_left h1, dif_pos h1bb, ByteArray.getElem_append_left h1']
+      rw [ByteArray.getElem_append_left h1, dite_eq_left h1bb, ByteArray.getElem_append_left h1']
       have hi1' : i < (xorBytes a1 b1).size := by simpa using h1
-      rw [ByteArray.getElem_append_left hi1', xorBytes_getElem a1 b1 i h1, dif_pos h1']
+      rw [ByteArray.getElem_append_left hi1', xorBytes_getElem a1 b1 i h1, dite_eq_left h1']
     · push Not at h1
       have h1'' : b1.size ≤ i := by rw [← h]; omega
       have hi2a : i < a1.size + a2.size := by simpa [ByteArray.size_append] using hi2
       have h1bb : i < (b1 ++ b2).size := by
         simp only [ByteArray.size_append]; omega
-      rw [ByteArray.getElem_append_right h1, dif_pos h1bb, ByteArray.getElem_append_right h1'']
+      rw [ByteArray.getElem_append_right h1, dite_eq_left h1bb, ByteArray.getElem_append_right h1'']
       have hi1' : (xorBytes a1 b1).size ≤ i := by simp only [size_xorBytes]; omega
       rw [ByteArray.getElem_append_right hi1']
       have hi2' : i - (xorBytes a1 b1).size < a2.size := by
         simp only [size_xorBytes]; omega
       rw [xorBytes_getElem a2 b2 (i - (xorBytes a1 b1).size) (by simpa using hi2')]
       simp only [size_xorBytes]
-      rw [dif_pos (by omega : i - a1.size < b2.size)]
+      rw [dite_eq_left (by omega : i - a1.size < b2.size)]
       congr 2
       omega
 
@@ -130,8 +130,8 @@ theorem xorBytes_comm_of_size_eq (a b : ByteArray) (h : a.size = b.size) :
   · intro i hi hi'
     have hia : i < a.size := by simpa using hi
     have hib : i < b.size := by simpa using hi'
-    rw [xorBytes_getElem a b i hia, xorBytes_getElem b a i hib, dif_pos (h ▸ hia : i < b.size),
-      dif_pos (h ▸ hib : i < a.size)]
+    rw [xorBytes_getElem a b i hia, xorBytes_getElem b a i hib, dite_eq_left (h ▸ hia : i < b.size),
+      dite_eq_left (h ▸ hib : i < a.size)]
     exact UInt8.xor_comm _ _
 
 /-- XOR against an all-zero buffer of matching width is the identity. -/
@@ -145,7 +145,7 @@ theorem xorBytes_zero_left (n : Nat) (X : ByteArray) (h : n = X.size) :
     have hin : i < (⟨Array.replicate n 0⟩ : ByteArray).size := by
       have hi2 := hi
       rwa [size_xorBytes] at hi2
-    rw [xorBytes_getElem (⟨Array.replicate n 0⟩ : ByteArray) X i hin, dif_pos (h ▸ hi' : i < X.size)]
+    rw [xorBytes_getElem (⟨Array.replicate n 0⟩ : ByteArray) X i hin, dite_eq_left (h ▸ hi' : i < X.size)]
     have hin2 : i < (Array.replicate n (0 : UInt8)).size := hin
     have hzero : (⟨Array.replicate n 0⟩ : ByteArray)[i]'hin = (0 : UInt8) := by
       show (Array.replicate n (0 : UInt8))[i]'hin2 = 0
@@ -472,7 +472,7 @@ theorem commandsToBytes_append_singleton {budget budget' : Nat} {cmds : List Rou
   rw [hfold]
   have hle : ¬ (b ++ c.toBytes).size > budget := by
     rw [ByteArray.size_append]; omega
-  simp only [hle, if_false, pure, Except.pure]
+  simp only [hle, ite_false, pure, Except.pure]
 
 /-- `parseAll` undoes `commandsToBytes` followed by `zeroPadTo`, given no `.null` commands. -/
 theorem parseAll_commandsToBytes (n budget : Nat) (cmds : List RoutingCommand)
