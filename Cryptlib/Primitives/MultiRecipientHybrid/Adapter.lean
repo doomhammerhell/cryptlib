@@ -107,7 +107,7 @@ theorem unsealUnder_sealUnder (key : S.aead.Key) (nonce : Vector UInt8 S.aead.no
   have hsize : (ofVector nonce ++ c).size = S.aead.nonceSize + c.size := by
     simp [ByteArray.size_append]
   have hle : S.aead.nonceSize ≤ (ofVector nonce ++ c).size := by omega
-  rw [if_pos hle, toVecN_append]
+  rw [ite_eq_left hle, toVecN_append]
   have hext := Cryptlib.Util.Bytes.extract_append_right (ofVector nonce) c
   simp only [Cryptlib.Util.Bytes.size_ofVector] at hext
   rw [hsize, hext]
@@ -274,7 +274,7 @@ theorem decapsulateP_forRecipient (rand : Rand S) (hrel : S.RandReliable rand)
     rw [S.unsealUnder_sealUnder]
     have hkey : S.keyOfBytes (ofVector rand.msgKey) = some (S.aead.keyFromBytes rand.msgKey) := by
       unfold keyOfBytes
-      rw [if_pos (by simp), Cryptlib.Util.Bytes.toVecN_ofVector]
+      rw [ite_eq_left (by simp), Cryptlib.Util.Bytes.toVecN_ofVector]
     simp only [hkey, S.unsealUnder_sealUnder]
 
 /-! ### Replies -/

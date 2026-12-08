@@ -85,8 +85,8 @@ theorem decodeNumbers_encodeNumbers {ns : Numbers} (h : NumbersWF ns) :
       rw [hL]; simp [prefixSize]
     have hmod : ((p0 :: rest).flatMap (·.data.toList)).length % prefixSize = 0 := by
       rw [hL]; simp
-    rw [if_neg (by omega), hdiv, prefixes_flatMap _ hsize, toUInt8_toNat hfirst]
-    rw [if_neg (by
+    rw [ite_eq_right (by omega), hdiv, prefixes_flatMap _ hsize, toUInt8_toNat hfirst]
+    rw [ite_eq_right (by
       simp only [List.length_map, rosterMax, not_or, not_lt, not_not]
       exact ⟨by omega, hnodup.map data_toList_injective⟩)]
     simp only [consecutive, List.zipIdx_map, List.map_map]
@@ -99,7 +99,7 @@ theorem decodeIntroducedAt_encodeIntroducedAt {r : IntroRef} (hi : r.introducer 
   have hl : r.index.data.toList.length = indexSize := by rw [Array.length_toList]; exact hs
   unfold encodeIntroducedAt decodeIntroducedAt
   dsimp only
-  rw [if_pos (by simp only [List.length_cons, hl]; omega)]
+  rw [ite_eq_left (by simp only [List.length_cons, hl]; omega)]
   simp [toUInt8_toNat hi]
 
 end Cryptlib.Protocols.GroupComm.GroupChatKatzenqt1.Member

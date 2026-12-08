@@ -60,13 +60,13 @@ theorem readMembers_eq (naming : List ℕ) (count : ℕ) :
   simp only [setBits_eq, maxNaming, AckCodec.maxNaming, Bool.false_eq_true, false_implies,
     and_true]
   by_cases hc : naming.IsChain (· < ·)
-  · simp only [h.2 hc, hc, if_true]
+  · simp only [h.2 hc, hc, ite_true]
     congr
   · have : ascending naming = false := by
       cases hb : ascending naming
       · rfl
       · exact absurd (h.1 hb) hc
-    simp only [this, hc, Bool.false_eq_true, if_false]
+    simp only [this, hc, Bool.false_eq_true, ite_false]
     congr
 
 theorem chunks_eq (v : ℕ) : ∀ (l : List ℕ) (n : ℕ), chunks v l n = AckCodec.chunks v l n

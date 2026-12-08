@@ -49,15 +49,15 @@ lemma powAux_eq (b : F) (e : ℕ) : Cryptlib.Primitives.Sign.Ed25519Math.powAux 
     rw [Cryptlib.Primitives.Sign.Ed25519Math.powAux]
     by_cases h0 : e = 0
     · subst h0; simp
-    · rw [dif_neg h0]
+    · rw [dite_eq_right h0]
       have hlt : e / 2 < e := Nat.div_lt_self (Nat.pos_of_ne_zero h0) (by norm_num)
       simp only [ih _ hlt]
       have hn : e = 2 * (e / 2) + e % 2 := (Nat.div_add_mod e 2).symm
       by_cases h2 : e % 2 = 1
-      · rw [if_pos h2]
+      · rw [ite_eq_left h2]
         conv_rhs => rw [hn, h2]
         rw [pow_add, pow_mul, sq]; ring
-      · rw [if_neg h2]
+      · rw [ite_eq_right h2]
         have h2' : e % 2 = 0 := by omega
         conv_rhs => rw [hn, h2']
         rw [add_zero, pow_mul, sq]
@@ -108,7 +108,7 @@ lemma sqrt_step {x y : F} (hq : -x ^ 2 + y ^ 2 = 1 + d * x ^ 2 * y ^ 2) :
       · right; linear_combination h
     rcases hcases with h1 | h1
     · have hsq : x0 ^ 2 = x ^ 2 := by linear_combination hx0 + x ^ 2 * h1
-      rw [if_pos hsq]
+      rw [ite_eq_left hsq]
       exact sq_eq_sq_iff_eq_or_eq_neg.mp hsq
     · have hsq : x0 ^ 2 = -(x ^ 2) := by linear_combination hx0 + x ^ 2 * h1
       have hne : x0 ^ 2 ≠ x ^ 2 := by
@@ -116,7 +116,7 @@ lemma sqrt_step {x y : F} (hq : -x ^ 2 + y ^ 2 = 1 + d * x ^ 2 * y ^ 2) :
         apply hx2
         have : (2 : F) * x ^ 2 = 0 := by linear_combination hsq - h
         exact (mul_eq_zero.mp this).resolve_left two_ne
-      rw [if_neg hne]
+      rw [ite_eq_right hne]
       have : (x0 * sqrtMinusOne) ^ 2 = x ^ 2 := by
         rw [mul_pow, hsq, sqrtMinusOne_sq]; ring
       exact sq_eq_sq_iff_eq_or_eq_neg.mp this
@@ -172,13 +172,13 @@ lemma parity_fix {x xc : F} (h : xc = x ∨ xc = -x) :
   · by_cases hx : x = 0
     · subst hx; simp at h; simp [h]
     · have hne : (-x).val % 2 ≠ x.val % 2 := by
-        rw [ZMod.neg_val, if_neg hx]
+        rw [ZMod.neg_val, ite_eq_right hx]
         have hlt := ZMod.val_lt x
         have hodd := Cryptlib.Primitives.Sign.Ed25519Facts.p_odd
         have hpos : 0 < x.val := ZMod.val_pos.mpr hx
         omega
       subst h
-      rw [if_neg hne]; simp
+      rw [ite_eq_right hne]; simp
 
 theorem decode_encode (q : Point) (hq : onCurve q) : decodePoint (encodePoint q) = some q := by
   have hraw := raw_encode q
@@ -198,6 +198,6 @@ theorem decode_encode (q : Point) (hq : onCurve q) : decodePoint (encodePoint q)
   have hd : Cryptlib.Primitives.Sign.Ed25519Math.d = d := rfl
   simp only [hd]
   rw [hfix]
-  rw [dif_pos hq]
+  rw [dite_eq_left hq]
 
 end Cryptlib.Primitives.Sign.Ed25519Codec

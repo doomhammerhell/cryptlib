@@ -83,7 +83,7 @@ theorem implDecrypt_implEncrypt (sk : Scalar) (pk : PubBytes) (idx : MessageBoxI
   dsimp only [implSignBox, implVerifyBox]
   rw [hpk, ← blind_hom]
   simp only [verify_signNative]
-  rw [if_neg (by decide)]
+  rw [ite_eq_right (by decide)]
   simp [implEncrypt_size]
   exact Scheme.decrypt_encrypt _ _ _ _
 

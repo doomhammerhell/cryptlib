@@ -114,7 +114,7 @@ theorem nikeDH_bridge (nike : NIKE) (sk : nike.PrivateKey) (pk : nike.PublicKey)
   unfold nikeDH
   rw [toVecN_ofVector, nike.decode_encode_pub]
   dsimp only
-  rw [dif_pos h]
+  rw [dite_eq_left h]
   rfl
 
 /-- On an encoded `Safe` public key and factor bytes decoding to `sk`, `nikeBlind` computes the
@@ -457,13 +457,13 @@ private theorem createHeader_loop2_content_native (streamS : StreamCipher) (geom
     refine ⟨?_, ?_⟩
     · rw [h1, ← congrArg Prod.fst hstepi, getElem!_push_eq' _ _ _ hpi1.symm]
     · dsimp only
-      rw [if_pos hi0, h2, ← congrArg Prod.snd hstepi, getElem!_push_eq' _ _ _ hpi2.symm, ← hfp]
+      rw [ite_eq_left hi0, h2, ← congrArg Prod.snd hstepi, getElem!_push_eq' _ _ _ hpi2.symm, ← hfp]
   · next hi0 =>
     simp only [pure, Except.pure, Except.ok.injEq, ForInStep.yield.injEq] at hstepi
     refine ⟨?_, ?_⟩
     · rw [h1, ← congrArg Prod.fst hstepi, getElem!_push_eq' _ _ _ hpi1.symm]
     · dsimp only
-      rw [if_neg hi0, h2, ← congrArg Prod.snd hstepi, getElem!_push_eq' _ _ _ hpi2.symm]
+      rw [ite_eq_right hi0, h2, ← congrArg Prod.snd hstepi, getElem!_push_eq' _ _ _ hpi2.symm]
 
 /-- `riPadding[i]!` has size `(i+1) * perHopRoutingInfoLength`. -/
 private theorem createHeader_loop2_padsize_of_content (streamS : StreamCipher) (geom : Geometry)
@@ -493,13 +493,13 @@ private theorem createHeader_loop2_padsize_of_content (streamS : StreamCipher) (
     obtain ⟨-, hval⟩ := hriContent 0 hi
     rw [hval]
     dsimp only
-    rw [if_neg (by omega), ByteArray.size_extract, streamS.keystream_size]
+    rw [ite_eq_right (by omega), ByteArray.size_extract, streamS.keystream_size]
     omega
   | succ i ih =>
     obtain ⟨-, hval⟩ := hriContent (i + 1) hi
     rw [hval]
     dsimp only
-    rw [if_pos (by omega : i + 1 > 0)]
+    rw [ite_eq_left (by omega : i + 1 > 0)]
     have hihsize := ih (by omega)
     have hthis0size : ((streamS.keystream (ofVector (keys[i + 1]!).headerEncryption)
         (ofVector (keys[i + 1]!).headerEncryptionIV)
@@ -680,7 +680,7 @@ private theorem createHeader_loop3_trace (_nike : NIKE) (macS : MAC) (geom : Geo
   by_cases hterm : nrHops - 1 - j = nrHops - 1
   · have hcond : (nrHops - 1 - j == nrHops - 1) = true := by simp [hterm]
     have hcond' : (!(nrHops - 1 - j == nrHops - 1)) = false := by simp [hterm]
-    simp only [hcond', if_false, Bool.false_eq_true] at hstepj
+    simp only [hcond', ite_false, Bool.false_eq_true] at hstepj
     simp only [ForInStep.yield.injEq] at hstepj
     have h1 : (s (j + 1)).1 = xorBytes (zeroPadTo geom.perHopRoutingInfoLength riFragment0
         ++ (s j).1) (riKeyStream[nrHops - 1 - j]!) := (congrArg Prod.fst hstepj).symm
@@ -689,11 +689,11 @@ private theorem createHeader_loop3_trace (_nike : NIKE) (macS : MAC) (geom : Geo
           ++ (if nrHops - 1 - j > 0 then riPadding[nrHops - 1 - j - 1]! else ByteArray.empty))) := by
       rw [h1]; exact (congrArg Prod.snd hstepj).symm
     refine ⟨riFragment0, hriFragment0, ?_, h2⟩
-    simpa only [hcond, decide_eq_true_eq, eq_self_iff_true, if_true, if_false, ite_true, ite_false,
+    simpa only [hcond, decide_eq_true_eq, eq_self_iff_true, ite_true, ite_false, ite_true, ite_false,
       Bool.false_eq_true, reduceIte] using h1
   · have hcond : (nrHops - 1 - j == nrHops - 1) = false := by simp [hterm]
     have hcond' : (!(nrHops - 1 - j == nrHops - 1)) = true := by simp [hterm]
-    simp only [hcond', if_true] at hstepj
+    simp only [hcond', ite_true] at hstepj
     simp only [ForInStep.yield.injEq] at hstepj
     have h1 : (s (j + 1)).1 = xorBytes (zeroPadTo geom.perHopRoutingInfoLength
         (riFragment0 ++ (RoutingCommand.nextNodeHop (path[nrHops - 1 - j + 1]!).id
@@ -704,7 +704,7 @@ private theorem createHeader_loop3_trace (_nike : NIKE) (macS : MAC) (geom : Geo
           ++ (if nrHops - 1 - j > 0 then riPadding[nrHops - 1 - j - 1]! else ByteArray.empty))) := by
       rw [h1]; exact (congrArg Prod.snd hstepj).symm
     refine ⟨riFragment0, hriFragment0, ?_, h2⟩
-    simpa only [hcond, decide_eq_true_eq, eq_self_iff_true, if_true, if_false, ite_true, ite_false,
+    simpa only [hcond, decide_eq_true_eq, eq_self_iff_true, ite_true, ite_false, ite_true, ite_false,
       Bool.false_eq_true, reduceIte] using h1
 
 
@@ -741,11 +741,11 @@ private theorem createHeader_s_size (_nike : NIKE) (macS : MAC) (geom : Geometry
       by_cases hterm : nrHops - 1 - j = nrHops - 1
       · have hcond : ((nrHops - 1 - j) == nrHops - 1) = true := by simp [hterm]
         rw [hcond] at hriFragment0 ⊢
-        simp only [if_true]
+        simp only [ite_true]
         exact commandsToBytes_size_le hriFragment0
       · have hcond : ((nrHops - 1 - j) == nrHops - 1) = false := by simp [hterm]
         rw [hcond] at hriFragment0 ⊢
-        simp only [Bool.false_eq_true, if_false]
+        simp only [Bool.false_eq_true, ite_false]
         have hle0 : riFragment0.size ≤ geom.perHopRoutingInfoLength - geom.nextNodeHopLength :=
           commandsToBytes_size_le hriFragment0
         simp only [ByteArray.size_append, RoutingCommand.nextNodeHop_toBytes_size]
@@ -846,7 +846,7 @@ theorem createHeader_hdr_size (nike : NIKE) (macS : MAC) (kdfS : KDF) (streamS :
               have hcond' : (!(path.size - 1 - iRev == path.size - 1)) = false := by simp [hterm]
               simp only [hcond'] at hgb
               simp only [hcond] at hriFragment0
-              simp only [if_true, if_false, Bool.false_eq_true] at hgb hriFragment0
+              simp only [ite_true, ite_false, Bool.false_eq_true] at hgb hriFragment0
               have hle0 : riFragment0.size ≤ geom.perHopRoutingInfoLength :=
                 commandsToBytes_size_le hriFragment0
               simp only [pure, Except.pure, Except.ok.injEq, ForInStep.yield.injEq] at hgb
@@ -858,7 +858,7 @@ theorem createHeader_hdr_size (nike : NIKE) (macS : MAC) (kdfS : KDF) (streamS :
               have hcond' : (!(path.size - 1 - iRev == path.size - 1)) = true := by simp [hterm]
               simp only [hcond'] at hgb
               simp only [hcond] at hriFragment0
-              simp only [if_true, if_false, Bool.false_eq_true] at hgb hriFragment0
+              simp only [ite_true, ite_false, Bool.false_eq_true] at hgb hriFragment0
               have hle0 : riFragment0.size ≤ geom.perHopRoutingInfoLength - geom.nextNodeHopLength :=
                 commandsToBytes_size_le hriFragment0
               have hle1 : (riFragment0 ++ (RoutingCommand.nextNodeHop (path[path.size - 1 - iRev + 1]!).id
@@ -884,13 +884,13 @@ theorem createHeader_hdr_size (nike : NIKE) (macS : MAC) (kdfS : KDF) (streamS :
           by_cases hterm : path.size - 1 - iRev = path.size - 1
           · have hcond' : (!(path.size - 1 - iRev == path.size - 1)) = false := by simp [hterm]
             simp only [hcond'] at hgb
-            simp only [if_false, Bool.false_eq_true] at hgb
+            simp only [ite_false, Bool.false_eq_true] at hgb
             simp only [pure, Except.pure, Except.ok.injEq, ForInStep.yield.injEq] at hgb
             rw [← congrArg Prod.snd hgb]
             exact Util.Bytes.size_ofVector _
           · have hcond' : (!(path.size - 1 - iRev == path.size - 1)) = true := by simp [hterm]
             simp only [hcond'] at hgb
-            simp only [if_true] at hgb
+            simp only [ite_true] at hgb
             simp only [pure, Except.pure, Except.ok.injEq, ForInStep.yield.injEq] at hgb
             rw [← congrArg Prod.snd hgb]
             exact Util.Bytes.size_ofVector _
@@ -1871,9 +1871,9 @@ theorem unwrapNIKE_hopPacket_nonterminal (nike : NIKE) (cipher : WideBlockCipher
   have hterm : k ≠ nrHops - 1 := by omega
   have hcond : (k == nrHops - 1) = false := by simp [hterm]
   rw [hcond] at hriFragment0
-  simp only [if_false, Bool.false_eq_true] at hriFragment0
+  simp only [ite_false, Bool.false_eq_true] at hriFragment0
   rw [hcond] at hR1
-  simp only [if_false, Bool.false_eq_true] at hR1
+  simp only [ite_false, Bool.false_eq_true] at hR1
   set riFragmentFull := zeroPadTo geom.perHopRoutingInfoLength
     (riFragment0 ++ (RoutingCommand.nextNodeHop (path[k + 1]!).id
       (toVec32 (s (nrHops - 1 - k)).2)).toBytes) with hrfFdef
@@ -1994,11 +1994,11 @@ theorem unwrapNIKE_hopPacket_nonterminal (nike : NIKE) (cipher : WideBlockCipher
     generalize hthisPad0def : ks.extract ksLen (geom.routingInfoLength + geom.perHopRoutingInfoLength)
       = thisPad0 at hpc ⊢
     by_cases hk0 : k > 0
-    · rw [if_pos hk0] at hpc
-      rw [hprevPaddef, if_pos hk0]
+    · rw [ite_eq_left hk0] at hpc
+      rw [hprevPaddef, ite_eq_left hk0]
       exact hpc.symm
-    · rw [if_neg hk0] at hpc
-      rw [hpc, hprevPaddef, if_neg hk0]
+    · rw [ite_eq_right hk0] at hpc
+      rw [hpc, hprevPaddef, ite_eq_right hk0]
       have hemptyxor : xorBytes (ByteArray.empty : ByteArray) ByteArray.empty = ByteArray.empty := by
         apply ByteArray.ext_getElem
         · simp
@@ -2040,10 +2040,10 @@ theorem unwrapNIKE_hopPacket_nonterminal (nike : NIKE) (cipher : WideBlockCipher
     rw [hpktsize, hpayoff, hpacket']; omega
   unfold unwrapNIKE
   dsimp only
-  rw [dif_neg hnottrunc]
+  rw [dite_eq_right hnottrunc]
   have hversion : ¬ (((hopPacket groupElements riPadding s t nrHops k).extract 0 2).data
       ≠ v0AD.data) := by rw [hslice0]; simp
-  rw [if_neg hversion]
+  rw [ite_eq_right hversion]
   dsimp only [Bind.bind, Except.bind]
   unfold nikeDecodePrivateKey
   rw [hpp]
@@ -2057,7 +2057,7 @@ theorem unwrapNIKE_hopPacket_nonterminal (nike : NIKE) (cipher : WideBlockCipher
           (2 + nike.publicKeySize + geom.routingInfoLength)
           (2 + nike.publicKeySize + geom.routingInfoLength + macLength)).data) := by
     rw [hgotMac, hslice3]; simp
-  rw [if_neg hmacpass]
+  rw [ite_eq_right hmacpass]
   have hle0' : (riFragment0 ++ (RoutingCommand.nextNodeHop (path[k + 1]!).id
       (toVec32 (s (nrHops - 1 - k)).2)).toBytes).size ≤ geom.perHopRoutingInfoLength := hle1
   have hcb : commandsToBytes geom.perHopRoutingInfoLength
@@ -2155,7 +2155,7 @@ theorem unwrapNIKE_hopPacket_nonterminal (nike : NIKE) (cipher : WideBlockCipher
         (ofVector keys[k]!.headerEncryptionIV) (t (nrHops - 1 - k))).size := by
       rw [cipher.encrypt_size]; omega
     simp only [hslice4, hpayloadstep]
-    rw [cipher.roundTrip _ _ _ hxsize16, if_pos hencsize, if_pos hxpos]
+    rw [cipher.roundTrip _ _ _ hxsize16, ite_eq_left hencsize, ite_eq_left hxpos]
   simp only [hnewge, hnewRI, hnextMac, hnewPayload]
   have hpktsize' : (hopPacket groupElements riPadding s t nrHops (k + 1)).size = geom.packetLength :=
     hopPacket_size nike macS geom path keys groupElements riKeyStream riPadding sprpKeys
@@ -2168,7 +2168,7 @@ theorem unwrapNIKE_hopPacket_nonterminal (nike : NIKE) (cipher : WideBlockCipher
       ++ (s (nrHops - 1 - k)).2 ++ t (nrHops - 1 - k)
       = hopPacket groupElements riPadding s t nrHops (k + 1) := by
     unfold hopPacket
-    rw [show nrHops - (k + 1) = nrHops - 1 - k from by omega, if_pos (by omega : k + 1 > 0),
+    rw [show nrHops - (k + 1) = nrHops - 1 - k from by omega, ite_eq_left (by omega : k + 1 > 0),
       show k + 1 - 1 = k from by omega]
   refine ⟨sha512_256 groupElements[k]!,
     (path[k]!).commands ++ [RoutingCommand.nextNodeHop (path[k + 1]!).id (toVec32 (s (nrHops - 1 - k)).2)],
@@ -2248,9 +2248,9 @@ theorem unwrapNIKE_hopPacket_terminal (nike : NIKE) (cipher : WideBlockCipher) (
   have hterm : k = nrHops - 1 := by omega
   have hcond : (k == nrHops - 1) = true := by simp [hterm]
   rw [hcond] at hriFragment0
-  simp only [if_true] at hriFragment0
+  simp only [ite_true] at hriFragment0
   rw [hcond] at hR1
-  simp only [if_true] at hR1
+  simp only [ite_true] at hR1
   set riFragmentFull := zeroPadTo geom.perHopRoutingInfoLength riFragment0 with hrfFdef
   have hrfsize : riFragmentFull.size = geom.perHopRoutingInfoLength :=
     zeroPadTo_size (commandsToBytes_size_le hriFragment0)
@@ -2373,10 +2373,10 @@ theorem unwrapNIKE_hopPacket_terminal (nike : NIKE) (cipher : WideBlockCipher) (
     rw [hpktsize, hpayoff, hpacket']; omega
   unfold unwrapNIKE
   dsimp only
-  rw [dif_neg hnottrunc]
+  rw [dite_eq_right hnottrunc]
   have hversion : ¬ (((hopPacket groupElements riPadding s t nrHops k).extract 0 2).data
       ≠ v0AD.data) := by rw [hslice0]; simp
-  rw [if_neg hversion]
+  rw [ite_eq_right hversion]
   dsimp only [Bind.bind, Except.bind]
   unfold nikeDecodePrivateKey
   rw [hpp]
@@ -2390,7 +2390,7 @@ theorem unwrapNIKE_hopPacket_terminal (nike : NIKE) (cipher : WideBlockCipher) (
           (2 + nike.publicKeySize + geom.routingInfoLength)
           (2 + nike.publicKeySize + geom.routingInfoLength + macLength)).data) := by
     rw [hgotMac, hslice3]; simp
-  rw [if_neg hmacpass]
+  rw [ite_eq_right hmacpass]
   have hle0 : riFragment0.size ≤ geom.perHopRoutingInfoLength := commandsToBytes_size_le hriFragment0
   have hcmdEq : parseAll riFragmentFull = Except.ok (path[k]!).commands := by
     rw [hrfFdef]
@@ -2443,14 +2443,14 @@ theorem unwrapNIKE_hopPacket_terminal (nike : NIKE) (cipher : WideBlockCipher) (
       else (hopPacket groupElements riPadding s t nrHops k).extract
         (2 + nike.publicKeySize + geom.routingInfoLength + macLength)
         (hopPacket groupElements riPadding s t nrHops k).size) = t 0 := by
-    rw [hslice4, if_pos hpos1, hdecEq]
+    rw [hslice4, ite_eq_left hpos1, hdecEq]
   simp only [hdecPayloadEq, ht0content]
   have htagsize : (⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray).size
       = geom.payloadTagLength := Array.size_replicate
   have htruncFalse : ¬ (((⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray)
       ++ payload).size < geom.payloadTagLength) := by
     rw [ByteArray.size_append, htagsize, hpayloadsize]; omega
-  rw [if_neg htruncFalse]
+  rw [ite_eq_right htruncFalse]
   have htagEq : ((⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray)
       ++ payload).extract 0 geom.payloadTagLength
       = (⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray) := by
@@ -2463,7 +2463,7 @@ theorem unwrapNIKE_hopPacket_terminal (nike : NIKE) (cipher : WideBlockCipher) (
     rw [Array.all_eq_true]
     intro i hi
     simp [Array.getElem_replicate]
-  rw [if_neg htagAllZero]
+  rw [ite_eq_right htagAllZero]
   have hpayloadEq : ((⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray)
       ++ payload).extract geom.payloadTagLength
       (((⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray) ++ payload)).size
@@ -2471,7 +2471,7 @@ theorem unwrapNIKE_hopPacket_terminal (nike : NIKE) (cipher : WideBlockCipher) (
     rw [ByteArray.size_append, htagsize]
     have := extract_append_right (⟨Array.replicate geom.payloadTagLength (0 : UInt8)⟩ : ByteArray) payload
     rwa [htagsize] at this
-  simp only [hpayloadEq, Bool.false_eq_true, if_false]
+  simp only [hpayloadEq, Bool.false_eq_true, ite_false]
 
 set_option maxHeartbeats 1000000 in
 /-- Unwrapping `hopPacket ... k` through the remaining hops, with private keys decoding to
@@ -2607,7 +2607,7 @@ private theorem wrapNIKE_bytesPub (nike : NIKE) (cipher : WideBlockCipher) (macS
       match newNIKEPacket nike cipher macS kdfS streamS geom (ofVector (str i))
           (seedBytes str (i + 1) (fillerLength geom path.length)) path.toArray
           (ofVector payload), hX with
-      | _, rfl => simp [dif_pos hsize, EStateM.pure, pure]
+      | _, rfl => simp [dite_eq_left hsize, EStateM.pure, pure]
     rw [hw] at h
     injection h with h
     rw [← h]
@@ -2661,7 +2661,7 @@ theorem wrapNIKE_unfold (nike : NIKE) (cipher : WideBlockCipher) (macS : MAC) (k
         match newNIKEPacket nike cipher macS kdfS streamS geom (ofVector (str i))
             (seedBytes str (i + 1) (fillerLength geom path.length)) path.toArray
             (ofVector payload), hX with
-        | _, rfl => simp [dif_pos hsz, EStateM.pure, pure]
+        | _, rfl => simp [dite_eq_left hsz, EStateM.pure, pure]
       rw [hw] at h
       injection h with h
       congr 1
@@ -2675,7 +2675,7 @@ theorem wrapNIKE_unfold (nike : NIKE) (cipher : WideBlockCipher) (macS : MAC) (k
         match newNIKEPacket nike cipher macS kdfS streamS geom (ofVector (str i))
             (seedBytes str (i + 1) (fillerLength geom path.length)) path.toArray
             (ofVector payload), hX with
-        | _, rfl => dsimp only; rw [dif_neg hsz]; rfl
+        | _, rfl => dsimp only; rw [dite_eq_right hsz]; rfl
       rw [hw] at h; injection h
 
 /-- Completeness: `NIKESphinxScheme`'s witness for `Sphinx.Interface.unwrap_complete`. -/
@@ -2807,7 +2807,7 @@ theorem wrapNIKE_unwrapNIKE_complete_valid (nike : NIKE) (cipher : WideBlockCiph
     rw [hpkteq, hhdreq]
     unfold hopPacket
     have h0 : nrHops - 0 = nrHops := by omega
-    rw [h0, if_neg (lt_irrefl 0), ByteArray.append_empty, hsprp]
+    rw [h0, ite_eq_right (lt_irrefl 0), ByteArray.append_empty, hsprp]
   rw [hpkteq2]
   exact hind
 

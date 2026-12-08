@@ -151,7 +151,7 @@ theorem unsealUnder_sealUnder (key : S.aead.Key) (nonce : Vector UInt8 S.aead.no
   have hsize : (ofVector nonce ++ c).size = S.aead.nonceSize + c.size := by
     simp [ByteArray.size_append]
   have hle : S.aead.nonceSize ≤ (ofVector nonce ++ c).size := by omega
-  rw [if_pos hle, toVecN_append]
+  rw [ite_eq_left hle, toVecN_append]
   have hext := Cryptlib.Util.Bytes.extract_append_right (ofVector nonce) c
   simp only [Cryptlib.Util.Bytes.size_ofVector] at hext
   rw [hsize, hext]
@@ -269,7 +269,7 @@ theorem decapsulateP_forRecipient (rand : Rand S)
       S.nike.derive_safe _⟩ = some secrets[i] := by
     rw [S.deriveKey_comm sk, ← hsk]; exact hsecret
   unfold decapsulateP Ciphertext.forRecipient
-  rw [dif_pos (S.nike.derive_safe _)]
+  rw [dite_eq_left (S.nike.derive_safe _)]
   simp only []
   rw [hkey]
   simp only []
@@ -281,7 +281,7 @@ theorem decapsulateP_forRecipient (rand : Rand S)
   rw [S.unsealUnder_sealUnder]
   have hk : S.keyOfBytes (ofVector rand.msgKey) = some (S.aead.keyFromBytes rand.msgKey) := by
     unfold keyOfBytes
-    rw [if_pos (by simp), Cryptlib.Util.Bytes.toVecN_ofVector]
+    rw [ite_eq_left (by simp), Cryptlib.Util.Bytes.toVecN_ofVector]
   simp only [hk, S.unsealUnder_sealUnder]
 
 /-- Recipient `i` recovers the payload from the full ciphertext, provided no earlier DEK opens
@@ -313,7 +313,7 @@ theorem decapsulateP_encapsulateP_full (rand : Rand S)
       S.nike.derive_safe _⟩ = some secrets[i] := by
     rw [S.deriveKey_comm sk, ← hsk]; exact hsecret
   unfold decapsulateP
-  rw [dif_pos (S.nike.derive_safe _)]
+  rw [dite_eq_left (S.nike.derive_safe _)]
   simp only []
   rw [hkey]
   simp only []
@@ -322,7 +322,7 @@ theorem decapsulateP_encapsulateP_full (rand : Rand S)
     (by rw [hdek]; exact S.unsealUnder_sealUnder _ _ _)]
   have hk : S.keyOfBytes (ofVector rand.msgKey) = some (S.aead.keyFromBytes rand.msgKey) := by
     unfold keyOfBytes
-    rw [if_pos (by simp), Cryptlib.Util.Bytes.toVecN_ofVector]
+    rw [ite_eq_left (by simp), Cryptlib.Util.Bytes.toVecN_ofVector]
   simp only [hk, S.unsealUnder_sealUnder]
 
 /-! ### Replies -/

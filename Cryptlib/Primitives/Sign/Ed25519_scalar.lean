@@ -30,12 +30,12 @@ theorem psi_smul (n : ℕ) (P : W) : psi (n • P) = scalarMul n (psi P) := by
       · have e : n • P = (n / 2) • P + (n / 2) • P := by
           conv_lhs => rw [hn, h2]
           rw [add_zero, two_mul, add_smul]
-        rw [if_neg h0, if_pos h2, e, psi_add, ih']
+        rw [ite_eq_right h0, ite_eq_left h2, e, psi_add, ih']
       · have h2' : n % 2 = 1 := by omega
         have e : n • P = P + ((n / 2) • P + (n / 2) • P) := by
           conv_lhs => rw [hn, h2']
           rw [add_comm, add_smul, one_smul, two_mul, add_smul]
-        rw [if_neg h0, if_neg h2, e, psi_add, psi_add, ih']
+        rw [ite_eq_right h0, ite_eq_right h2, e, psi_add, psi_add, ih']
 
 /-- `ψ 0 = zero`. -/
 lemma psi_zero' : psi (0 : W) = zero := rfl

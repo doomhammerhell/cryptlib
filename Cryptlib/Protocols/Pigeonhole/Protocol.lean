@@ -80,7 +80,7 @@ theorem rpc_sound (boxSize : Nat) (cs rs : M.State) (pubs : List {pk : M.PublicK
     have hpub := M.encapsulate_ephPub pubs (W.reqEnc req) cs eph ct s' hE
     simp only [hdec, W.reqDec_reqEnc] at h
     by_cases hs : M.Safe ct.ephPub
-    · rw [dif_pos hs] at h
+    · rw [dite_eq_left hs] at h
       cases hR : M.envelopeReply skj ⟨ct.ephPub, hs⟩ (W.replyEnc (step boxSize store req).2) rs with
       | error e s'' => rw [hR] at h; cases h
       | ok env s'' =>
@@ -92,7 +92,7 @@ theorem rpc_sound (boxSize : Nat) (cs rs : M.State) (pubs : List {pk : M.PublicK
         simp only [hdecE, W.replyDec_replyEnc] at h
         cases h
         rfl
-    · rw [dif_neg hs] at h; cases h
+    · rw [dite_eq_right hs] at h; cases h
 
 /-! ### Writing a message and reading it back -/
 
@@ -137,7 +137,7 @@ theorem write_then_read (B : BACAPSpec) [DecidableEq B.blindable.base.PublicKey]
       write_fresh boxSize store _ _ _ hne hsize hv hfree']
   · intro r hr
     rw [rpc_sound M W boxSize cs₂ rs₂ pubs i hi skj hsk _ _ r hr, ← hid, step_read_put,
-      if_neg hne]
+      ite_eq_right hne]
   · rw [← hid]; exact hdec
 
 end Cryptlib.Protocols.Pigeonhole.Protocol

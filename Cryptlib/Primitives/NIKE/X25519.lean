@@ -192,8 +192,8 @@ def decodePointRaw : List UInt8 → Option Point
     have hx : (encodeField x).length = 32 := encodeField_length x
     have hlen : (encodeField x ++ encodeField y).length = 64 := by simp
     rw [encodePoint, decodePointRaw]
-    rw [if_pos rfl, if_pos hlen, List.take_left' hx, List.drop_left' hx,
-      decodeField_encodeField, decodeField_encodeField, dif_pos (nonsingular_iff_onCurve.mp h)]
+    rw [ite_eq_left rfl, ite_eq_left hlen, List.take_left' hx, List.drop_left' hx,
+      decodeField_encodeField, decodeField_encodeField, dite_eq_left (nonsingular_iff_onCurve.mp h)]
     rfl
 
 /-- Parse and reject non-canonical encodings (coordinates `≥ p`). -/
@@ -300,7 +300,7 @@ private lemma liftXCandidateY_sq {x y : ZMod p} (h : onCurve x y) :
 lemma liftX_isSome_of_exists {x : ZMod p} : (∃ y, onCurve x y) → (liftX x).isSome = true := by
   rintro ⟨y, h⟩
   unfold liftX
-  rw [dif_pos (liftXCandidateY_sq h)]
+  rw [dite_eq_left (liftXCandidateY_sq h)]
   rfl
 
 /-- `liftX` preserves the x-coordinate. -/

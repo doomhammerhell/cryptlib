@@ -116,10 +116,10 @@ private theorem bitMask_eq (xh xl : UInt64) (i : Nat) (x : UInt64) :
   rw [testBit_toNat, bitMask]
   split
   · rw [and_mask, testBit_shr _ _ (by omega)]
-    simp only [show ¬ (127 - i < 64) by omega, if_false]
+    simp only [show ¬ (127 - i < 64) by omega, ite_false]
     rw [show 127 - i - 64 = 63 - i by omega]
   · rw [and_mask, testBit_shr _ _ (by omega)]
-    simp only [show 127 - i < 64 by omega, if_true]
+    simp only [show 127 - i < 64 by omega, ite_true]
 
 private theorem toNat_R : (Elem.mk 0xE100000000000000 0).toNat = R := by decide
 
@@ -134,7 +134,7 @@ private theorem mulLoop_spec (xh xl : UInt64) : ∀ n i zh zl vh vl,
     simp only [mulStep]
     rw [bitMask_eq, bitMask_eq, and_mask]
     have hb : (Elem.mk vh vl).toNat.testBit 0 = vl.toNat.testBit 0 := by
-      rw [testBit_toNat, if_pos (by omega)]
+      rw [testBit_toNat, ite_eq_left (by omega)]
     have hz := toNat_xor ⟨zh, zl⟩ ⟨vh, vl⟩
     have hs := toNat_shr1 ⟨vh, vl⟩
     have hR := toNat_xor (shr1 ⟨vh, vl⟩) ⟨0xE100000000000000, 0⟩
@@ -236,15 +236,15 @@ private theorem getD_extract (a : Array UInt8) (off j : Nat) (hj : j < 16) :
     (a.extract off (off + 16)).getD j 0 = a.getD (off + j) 0 := by
   simp only [Array.getD, Array.size_extract]
   by_cases h : off + j < a.size
-  · rw [dif_pos (by omega), dif_pos h]; simp
-  · rw [dif_neg (by omega), dif_neg h]
+  · rw [dite_eq_left (by omega), dite_eq_left h]; simp
+  · rw [dite_eq_right (by omega), dite_eq_right h]
 
 theorem load_toNat (a : Array UInt8) (off : Nat) :
     (load a off).toNat =
       ofBytes (a.extract off (off + 16)) <<< (8 * (16 - (a.extract off (off + 16)).size)) := by
   have hs : (a.extract off (off + 16)).size ≤ 16 := by simp; omega
   rw [ofBytes_eq, ← bytesNat_append_zero _ _
-      (fun j hj => by simp only [Array.getD, dif_neg (Nat.not_lt.mpr hj)]),
+      (fun j hj => by simp only [Array.getD, dite_eq_right (Nat.not_lt.mpr hj)]),
     Nat.add_sub_cancel' hs,
     bytesNat_congr _ (fun j => a.getD (off + j) 0) 16 (fun j hj => getD_extract a off j hj),
     show 16 = 8 + 8 from rfl, bytesNat_split, Elem.toNat, load, wordAux_toNat _ _ (by omega),
@@ -272,7 +272,7 @@ theorem store_eq (e : Elem) : store e = toBytes e.toNat := by
     rw [Nat.mod_eq_of_lt (by omega : 8 * (7 - i) % 2 ^ 64 < 64),
       Nat.mod_eq_of_lt (by omega : 8 * (7 - i) < 2 ^ 64)]
     by_cases hj : j < 8
-    · rw [if_neg (by omega)]; simp only [hj, decide_true, Bool.true_and]; congr 1; omega
+    · rw [ite_eq_right (by omega)]; simp only [hj, decide_true, Bool.true_and]; congr 1; omega
     · simp [hj]
   · simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt8.toNat_ofNat',
       UInt64.toNat_ofNat']
@@ -280,7 +280,7 @@ theorem store_eq (e : Elem) : store e = toBytes e.toNat := by
     rw [Nat.mod_eq_of_lt (by omega : 8 * (15 - i) % 2 ^ 64 < 64),
       Nat.mod_eq_of_lt (by omega : 8 * (15 - i) < 2 ^ 64)]
     by_cases hj : j < 8
-    · rw [if_pos (by omega)]
+    · rw [ite_eq_left (by omega)]
     · simp [hj]
 
 /-- `GHASH_H` over a byte string, a short final block read as zero-padded. -/

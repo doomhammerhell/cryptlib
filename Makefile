@@ -69,11 +69,14 @@ EXES := $(TESTS) Cryptlib.Protocols.BACAP.gen_vectors Cryptlib.Protocols.Sphinx.
 all: build ## build everything, library and executables
 
 # Prebuilt Mathlib. `lake clean` deletes it along with every other package's
-# build directory, and rebuilding it from source takes hours.
+# build directory, and rebuilding it from source takes hours. A Lean without a
+# githash (FreeBSD's lean4 package) rejects the cache, and `cache get` would
+# overwrite oleans built from source: build with MATHLIB_CACHE=0 there.
+MATHLIB_CACHE ?= 1
 mathlib-cache: ## download prebuilt Mathlib (fast when already present)
 	$(LAKE) exe cache get
 
-build: mathlib-cache ## build everything, library and executables
+build: $(if $(filter 0,$(MATHLIB_CACHE)),,mathlib-cache) ## build everything, library and executables
 	$(LAKE) build --log-level=warning Cryptlib $(EXES)
 
 # A suite counts as failed if it exits non-zero or prints anything matching

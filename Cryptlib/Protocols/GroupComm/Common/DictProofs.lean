@@ -52,13 +52,13 @@ theorem get?_replace (ps : List (K × V)) (k k' : K) (v : V) :
     simp only [List.map_cons]
     by_cases h1 : k1 = k
     · subst h1
-      simp only [if_true]
+      simp only [ite_true]
       rw [get?_mk_cons, get?_mk_cons, ih]
       by_cases h2 : k1 = k'
       · simp [h2]
-      · simp only [h2, if_false, if_true, Option.map_some]
-        rw [get?_mk_cons, if_neg h2]
-    · simp only [h1, if_false]
+      · simp only [h2, ite_false, ite_true, Option.map_some]
+        rw [get?_mk_cons, ite_eq_right h2]
+    · simp only [h1, ite_false]
       rw [get?_mk_cons, ih, get?_mk_cons, get?_mk_cons]
       by_cases h2 : k = k'
       · subst h2; simp [h1]
@@ -79,7 +79,7 @@ theorem get?_append (ps : List (K × V)) (k k' : K) (v : V) :
   unfold set
   split
   · next hc =>
-    rw [get?_replace, if_pos rfl]
+    rw [get?_replace, ite_eq_left rfl]
     unfold contains at hc
     obtain ⟨w, hw⟩ := Option.isSome_iff_exists.1 hc
     rw [hw]; rfl
@@ -94,8 +94,8 @@ theorem get?_append (ps : List (K × V)) (k k' : K) (v : V) :
   obtain ⟨ps⟩ := d
   unfold set
   split
-  · rw [get?_replace, if_neg h]
-  · rw [get?_append, if_neg h]; simp
+  · rw [get?_replace, ite_eq_right h]
+  · rw [get?_append, ite_eq_right h]; simp
 
 @[simp] theorem get?_mapValues {W : Type} (d : Dict K V) (f : V → W) (k : K) :
     (d.mapValues f).get? k = (d.get? k).map f := by
@@ -169,10 +169,10 @@ theorem get?_erase (d : Dict K V) (k k' : K) :
     simp only [List.filter_cons]
     by_cases h1 : k1 = k
     · subst h1
-      simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, if_false]
+      simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ite_false]
       rw [ih, get?_mk_cons]
       by_cases h2 : k1 = k' <;> simp [h2]
-    · simp only [ne_eq, h1, not_false_eq_true, decide_true, if_true]
+    · simp only [ne_eq, h1, not_false_eq_true, decide_true, ite_true]
       rw [get?_mk_cons, ih, get?_mk_cons]
       by_cases h2 : k = k'
       · subst h2; simp [h1]

@@ -69,10 +69,10 @@ theorem readIntro_encodeIntro (i : Introduction) (rest : List UInt8)
   have hcap : i.readCap.data.toList.length < 2 ^ 64 := by
     rw [bytes_size, h3]; decide
   simp only [encodeIntro, List.append_assoc, readIntro, readHeader_header 5 2 _ (by omega) (by omega),
-    Option.bind_eq_bind, Option.bind_some, ne_eq, not_true_eq_false, if_false]
+    Option.bind_eq_bind, Option.bind_some, ne_eq, not_true_eq_false, ite_false]
   rw [show introEntries 2 = introEntries (0 + 1 + 1) from rfl]
   simp only [introEntries, readText_text "display_name" _ (by decide), Option.bind_eq_bind,
-    Option.bind_some, if_true]
+    Option.bind_some, ite_true]
   simp only [readText_text i.name _ h4, Option.bind_some,
     readText_text "read_cap" _ (by decide)]
   simp [readBytes_bytes _ _ hcap, h1, h2, h3]

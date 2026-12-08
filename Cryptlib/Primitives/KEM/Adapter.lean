@@ -107,11 +107,11 @@ theorem roundTrip (sk : nike.PrivateKey) :
       ∀ t, ∃ t', decapM F nike sk c t = .ok k t' := by
   rintro ⟨i, str⟩ - c k s' hEnc t
   simp only [encapM, nextSeed, bind, EStateM.bind, pure, EStateM.pure,
-             dif_pos (nike.derive_safe sk)] at hEnc
+             dite_eq_left (nike.derive_safe sk)] at hEnc
   injection hEnc with hval _
   injection hval with hc hk
   subst hc; subst hk
-  simp only [decapM, dif_pos (nike.derive_safe _)]
+  simp only [decapM, dite_eq_left (nike.derive_safe _)]
   refine ⟨t, ?_⟩
   simp only [pure, EStateM.pure]
   rw [nike.commutes sk (nike.privateKeyFromSeed (str i))]

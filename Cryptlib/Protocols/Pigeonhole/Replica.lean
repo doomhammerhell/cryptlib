@@ -165,7 +165,7 @@ theorem write_fresh (boxSize : Nat) (s : Store Sg) (id : Sg.PublicKey) (payload 
       = (s.put id ⟨payload, sig⟩, .writeReply .success) := by
   have hbad : ¬ (Sg.verify id payload sig = false) := by simp [hv]
   simp only [step]
-  rw [if_neg hne, if_neg (fun h => h hsz), if_neg hbad]
+  rw [ite_eq_right hne, ite_eq_right (fun h => h hsz), ite_eq_right hbad]
   simp [hfree]
 
 /-- A non-empty write to an existing box is refused and changes nothing. -/
@@ -175,7 +175,7 @@ theorem write_existing (boxSize : Nat) (s : Store Sg) (id : Sg.PublicKey) (paylo
     step boxSize s (.write id payload sig) = (s, .writeReply .boxAlreadyExists) := by
   have hbad : ¬ (Sg.verify id payload sig = false) := by simp [hv]
   simp only [step]
-  rw [if_neg hne, if_neg (fun h => h hsz), if_neg hbad]
+  rw [ite_eq_right hne, ite_eq_right (fun h => h hsz), ite_eq_right hbad]
   simp [hex]
 
 /-- A read leaves the store unchanged and returns the stored entry. -/

@@ -225,7 +225,7 @@ private theorem fromBytesOne_toBytes_append_nextNodeHop (id mac : Vector UInt8 3
   generalize (RoutingCommand.nextNodeHop id mac).toBytes ++ rest = b
   intro h0 h1 htag hle hidV hmacV hrestTail
   unfold fromBytesOne
-  simp only [h0, h1, Bool.false_eq_true, if_false, htag, hle, hidV, hmacV, hrestTail, pure,
+  simp only [h0, h1, Bool.false_eq_true, ite_false, htag, hle, hidV, hmacV, hrestTail, pure,
     Except.pure]
 
 set_option maxHeartbeats 4000000 in
@@ -286,7 +286,7 @@ private theorem fromBytesOne_toBytes_append_recipient (id : Vector UInt8 32) (re
   generalize (RoutingCommand.recipient id).toBytes ++ rest = b
   intro h0 h1 htag hle hidV hrestTail
   unfold fromBytesOne
-  simp only [h0, h1, Bool.false_eq_true, if_false, htag, hle, hidV, hrestTail, pure, Except.pure]
+  simp only [h0, h1, Bool.false_eq_true, ite_false, htag, hle, hidV, hrestTail, pure, Except.pure]
 
 set_option maxHeartbeats 4000000 in
 private theorem fromBytesOne_toBytes_append_surbReply (id : Vector UInt8 16) (rest : ByteArray) :
@@ -346,7 +346,7 @@ private theorem fromBytesOne_toBytes_append_surbReply (id : Vector UInt8 16) (re
   generalize (RoutingCommand.surbReply id).toBytes ++ rest = b
   intro h0 h1 htag hle hidV hrestTail
   unfold fromBytesOne
-  simp only [h0, h1, Bool.false_eq_true, if_false, htag, hle, hidV, hrestTail, pure, Except.pure]
+  simp only [h0, h1, Bool.false_eq_true, ite_false, htag, hle, hidV, hrestTail, pure, Except.pure]
 
 /-- `u32ofBE` undoes `u32be`. -/
 private theorem u32ofBE_u32be (d : UInt32) :
@@ -440,7 +440,7 @@ private theorem fromBytesOne_toBytes_append_nodeDelay (d : UInt32) (rest : ByteA
   generalize (RoutingCommand.nodeDelay d).toBytes ++ rest = b
   intro h0 h1 htag hle hd hrestTail
   unfold fromBytesOne
-  simp only [h0, h1, Bool.false_eq_true, if_false, htag, hle, hd, hrestTail, pure, Except.pure]
+  simp only [h0, h1, Bool.false_eq_true, ite_false, htag, hle, hd, hrestTail, pure, Except.pure]
 
 /-- A slice of an all-zero buffer is all-zero. -/
 private theorem extract_all_zero (b : ByteArray) (h : b.data.all (· == 0)) (lo hi : Nat) :
@@ -470,20 +470,20 @@ private theorem byteArray_all_zero_get! (b : ByteArray) (h : b.data.all (· == 0
 private theorem fromBytesOne_zeros (b : ByteArray) (h : b.data.all (· == 0)) :
     ∃ rest, fromBytesOne b = .ok (none, rest) := by
   by_cases hsz0 : b.size = 0
-  · exact ⟨b, by unfold fromBytesOne; simp only [hsz0, beq_self_eq_true, if_true, pure, Except.pure]⟩
+  · exact ⟨b, by unfold fromBytesOne; simp only [hsz0, beq_self_eq_true, ite_true, pure, Except.pure]⟩
   · have hb0 : b.get! 0 = 0 := byteArray_all_zero_get! b h 0 (by omega)
     have hsz0' : (b.size == 0) = false := by rw [Bool.eq_false_iff, Ne, beq_iff_eq]; omega
     by_cases hsz1 : b.size = 1
     · refine ⟨ByteArray.empty, ?_⟩
       unfold fromBytesOne
-      simp only [hsz0', Bool.false_eq_true, if_false]
-      simp only [hsz1, hb0, beq_self_eq_true, if_true, pure, Except.pure]
+      simp only [hsz0', Bool.false_eq_true, ite_false]
+      simp only [hsz1, hb0, beq_self_eq_true, ite_true, pure, Except.pure]
     · have hrest0z : (b.extract 1 b.size).data.all (· == 0) := extract_all_zero b h 1 b.size
       have hsz1' : (b.size == 1) = false := by rw [Bool.eq_false_iff, Ne, beq_iff_eq]; omega
       refine ⟨ByteArray.empty, ?_⟩
       unfold fromBytesOne
-      simp only [hsz0', Bool.false_eq_true, if_false]
-      simp only [hsz1', hb0, hrest0z, beq_self_eq_true, if_true, Bool.false_eq_true, if_false,
+      simp only [hsz0', Bool.false_eq_true, ite_false]
+      simp only [hsz1', hb0, hrest0z, beq_self_eq_true, ite_true, Bool.false_eq_true, ite_false,
         pure, Except.pure]
 
 /-- `parseAllFuel` returns `.ok []` on an all-zero buffer. -/
