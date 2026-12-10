@@ -1,0 +1,38 @@
+name: KEM Combiner Lean Compile
+
+on:
+  push:
+    branches:
+      - feat/kem-combiner-security-lean
+    paths:
+      - "Cryptlib/Primitives/KEM/CombinerSecurity.lean"
+      - "Cryptlib.lean"
+      - "Cryptlib/Primitives/KEM/Combiner.lean"
+      - "lakefile.toml"
+      - "lean-toolchain"
+      - ".github/workflows/kem-combiner-lean.yml"
+  pull_request:
+    paths:
+      - "Cryptlib/Primitives/KEM/CombinerSecurity.lean"
+      - "Cryptlib.lean"
+      - "Cryptlib/Primitives/KEM/Combiner.lean"
+      - "lakefile.toml"
+      - "lean-toolchain"
+      - ".github/workflows/kem-combiner-lean.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile KEM combiner formalization
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build the Cryptlib Lean library
+        uses: leanprover/lean-action@v1
+        with:
+          build-args: "Cryptlib"
