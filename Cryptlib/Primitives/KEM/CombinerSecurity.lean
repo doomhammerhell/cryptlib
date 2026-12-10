@@ -94,13 +94,13 @@ def splitKeyResponse {K D R : Type} [AddCommMonoid R]
 /-- The response in the real split-key experiment: one key position is
 challenger-generated and all remaining positions are adversarially chosen. -/
 def realSplitKeyResponse {K D R : Type} [AddCommMonoid R]
-    (prf : VCVio.CryptoFoundations.PRFScheme K D R) {n : Nat}
+    (prf : PRFScheme K D R) {n : Nat}
     (hiddenIndex : Fin n) (secretKey : K) (adversarialKeys : Fin n → K)
     (input : D) : R :=
   splitKeyResponse prf (challengeKeys hiddenIndex secretKey adversarialKeys) input
 
 theorem realSplitKeyResponse_eq {K D R : Type} [AddCommMonoid R]
-    (prf : VCVio.CryptoFoundations.PRFScheme K D R) {n : Nat}
+    (prf : PRFScheme K D R) {n : Nat}
     (hiddenIndex : Fin n) (secretKey : K) (adversarialKeys : Fin n → K)
     (input : D) :
     realSplitKeyResponse prf hiddenIndex secretKey adversarialKeys input =
