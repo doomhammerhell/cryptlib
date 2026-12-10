@@ -50,17 +50,17 @@ def inputs (trace : List (SplitKeyQuery K D n)) : List D :=
 /-- The split-key restriction: no input may occur twice, even when the
 adversary supplies different key vectors on the repeated query. -/
 def IsAdmissibleTrace [DecidableEq D] (trace : List (SplitKeyQuery K D n)) : Prop :=
-  trace.inputs.Nodup
+  (inputs trace).Nodup
 
 theorem admissibleTrace_cons_iff [DecidableEq D]
     (q : SplitKeyQuery K D n) (trace : List (SplitKeyQuery K D n)) :
     IsAdmissibleTrace (q :: trace) ↔
-      q.input ∉ trace.inputs ∧ IsAdmissibleTrace trace := by
+      q.input ∉ inputs trace ∧ IsAdmissibleTrace trace := by
   simp [IsAdmissibleTrace, inputs]
 
 theorem admissibleTrace_inputs_nodup [DecidableEq D]
     (trace : List (SplitKeyQuery K D n))
-    (h : IsAdmissibleTrace trace) : trace.inputs.Nodup := h
+    (h : IsAdmissibleTrace trace) : (inputs trace).Nodup := h
 
 end SplitKeyQuery
 
@@ -87,7 +87,7 @@ theorem challengeKeys_at_other {K : Type} {n : Nat}
 query. For byte strings with XOR, the additive operation is instantiated by
 bytewise XOR. -/
 def splitKeyResponse {K D R : Type} [AddCommMonoid R]
-    (prf : VCVio.CryptoFoundations.PRFScheme K D R) {n : Nat}
+    (prf : PRFScheme K D R) {n : Nat}
     (keys : Fin n → K) (input : D) : R :=
   ∑ i : Fin n, prf.eval (keys i) input
 
