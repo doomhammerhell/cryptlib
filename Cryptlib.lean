@@ -27,6 +27,7 @@ import Cryptlib.Primitives.KEM.KEM
 import Cryptlib.Primitives.KEM.Adapter
 import Cryptlib.Primitives.KEM.Schemes
 import Cryptlib.Primitives.KEM.Combiner
+import Cryptlib.Primitives.KEM.CombinerSecurity
 import Cryptlib.Primitives.KEM.MLKEM.MLKEM512
 import Cryptlib.Primitives.KEM.MLKEM.MLKEM768
 import Cryptlib.Primitives.KEM.MLKEM.MLKEM1024
